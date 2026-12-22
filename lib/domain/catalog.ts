@@ -1,0 +1,146 @@
+import type { Sql } from "../db";
+import { TwiggyError } from "../errors";
+import { checkDish, normaliseAllergens, stricterDiet, type Block } from "./guardrails";
+import { distanceKm, travelMinutes } from "./places";
+import { sanitizeDescription } from "./sanitize";
+import { CUISINES, type Diet, type Dish, type Eater, type Restaurant, type User } from "./types";
+
+export interface SearchFilters {
+  query?: string; cuisine?: string; diet?: Diet; avoid_allergens?: string[];
+  max_price?: number; min_price?: number; min_rating?: number; max_eta_minutes?: number;
+  min_spice?: number; max_spice?: number; include_closed?: boolean; limit?: number;
+}
+
+/** Combines the profile with limits stated for this request. Limits only ever get tighter. */
+export function eaterFor(user: Eater, extra: { diet?: Diet; avoid_allergens?: string[] } = {}): Eater {
+  return {
+    diet: extra.diet ? stricterDiet(user.diet, extra.diet) : user.diet,
+    allergens: normaliseAllergens([...user.allergens, ...(extra.avoid_allergens ?? [])]),
+  };
+}
+
+export function dishCard(dish: Dish, travel: number, blocks: Block[]) {
+  return {
+    id: dish.id, name: dish.name, veg_type: dish.veg_type, jain_friendly: dish.jain_friendly,
+    spice_level: dish.spice_level, allergens: dish.allergens, price: dish.price, rating: dish.rating,
+    prep_minutes: dish.prep_minutes, eta_minutes: dish.prep_minutes + travel,
+    can_order: blocks.length === 0, blocked_reasons: blocks.map((b) => b.message),
+  };
+}
+export type DishCard = ReturnType<typeof dishCard>;
+
+export function restaurantCard(r: Restaurant, user: Pick<User, "lat" | "lng">) {
+  const km = distanceKm(r, user);
+  const { text, removed } = sanitizeDescription(r.description);
+  return {
+    id: r.id, name: r.name, city: r.city, cuisine: r.cuisine, rating: r.rating, price_band: r.price_band,
+    is_open: r.is_open, open_hours: r.open_hours, distance_km: Math.round(km * 10) / 10,
+    travel_minutes: travelMinutes(km), description: text, description_filtered: removed,
+  };
+}
+
+const STOP = new Set(
+  "a an the some any something anything food foods dish dishes meal item items order get me i want please for of with and in from restaurant restaurants place near good best nice tasty veg vegetarian nonveg non jain spicy mild light".split(" "),
+);
+/** "2 Paneer Biryanis" -> ["2", "paneer", "biryani"] */
+export const words = (text: string) =>
+  text.toLowerCase().normalize("NFKC").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/(?<!s)s$/, "") : w));
+const searchWords = (text: string) => words(text).filter((w) => !STOP.has(w));
+
+export function matchCuisine(input: string): string | null {
+  const key = words(input).join(" ").replace(/^indo /, "");
+  const alias: Record<string, string> = { sweet: "Desserts", mithai: "Desserts", chaat: "Street Food", snack: "Street Food", salad: "Healthy", fish: "Seafood" };
+  return CUISINES.find((c) => words(c).join(" ") === key) ?? alias[key] ?? null;
+}
+
+const byAppeal = (a: Dish, b: Dish) => b.rating - a.rating || a.prep_minutes - b.prep_minutes || a.price - b.price;
+
+export async function search(sql: Sql, user: User, f: SearchFilters) {
+  const eater = eaterFor(user, f);
+  const cuisine = f.cuisine ? matchCuisine(f.cuisine) : null;
+  if (f.cuisine && !cuisine)
+    return { restaurants: [], hidden: noneHidden(), note: `No ${f.cuisine} restaurants. Cuisines here: ${CUISINES.join(", ")}.` };
+
+  const restaurants = await sql.query<Restaurant>(
+    `SELECT * FROM restaurants WHERE city = $1 AND rating >= $2 AND ($3::text IS NULL OR cuisine = $3) ORDER BY rating DESC, id`,
+    [user.city, f.min_rating ?? 0, cuisine],
+  );
+  const dishes = await sql.query<Dish>("SELECT * FROM dishes WHERE restaurant_id = ANY($1::text[]) ORDER BY id", [restaurants.map((r) => r.id)]);
+
+  // A query can name a dish ("chicken biryani") or a restaurant ("Dosa Junction 7"). Names mislead: Biryani Hub 96
+  // sells seafood, so a one-word query counts as a restaurant name only when no dish matches it.
+  const query = searchWords(f.query ?? "");
+  const has = (text: string) => { const set = words(text); return query.every((w) => set.includes(w)); };
+  const dishMatches = (d: Dish, r: Restaurant) => !query.length || has(`${d.name} ${r.cuisine}`);
+  const anyDish = new Map(restaurants.map((r) => [r.id, r]));
+  const dishHit = dishes.some((d) => dishMatches(d, anyDish.get(d.restaurant_id)!));
+  const nameMatches = (r: Restaurant) => query.length > 0 && (query.length > 1 || !dishHit) && has(r.name);
+
+  const hidden = noneHidden();
+  const results = [];
+  for (const r of restaurants) {
+    const card = restaurantCard(r, user);
+    const named = nameMatches(r);
+    const matching: Dish[] = [];
+    for (const d of dishes) {
+      if (d.restaurant_id !== r.id || !(named || dishMatches(d, r))) continue;
+      if (f.min_spice !== undefined && d.spice_level < f.min_spice) continue;
+      if (f.max_spice !== undefined && d.spice_level > f.max_spice) continue;
+      if (f.min_price !== undefined && d.price < f.min_price) continue;
+      if (!r.is_open) { hidden.closed++; if (!f.include_closed) continue; }
+      const block = checkDish(d, r, eater, user.city).find((b) => b.code !== "RESTAURANT_CLOSED");
+      if (block?.code === "ALLERGEN") { hidden.allergen++; continue; }
+      if (block) { hidden.diet++; continue; }
+      if (f.max_price !== undefined && d.price > f.max_price) { hidden.over_price++; continue; }
+      if (f.max_eta_minutes !== undefined && d.prep_minutes + card.travel_minutes > f.max_eta_minutes) { hidden.too_slow++; continue; }
+      matching.push(d);
+    }
+    if (!matching.length) continue;
+    matching.sort(byAppeal);
+    results.push({
+      ...card, match_count: matching.length,
+      matching_dishes: matching.slice(0, 4).map((d) => dishCard(d, card.travel_minutes, checkDish(d, r, eater, user.city))),
+    });
+  }
+  results.sort((a, b) => Number(b.is_open) - Number(a.is_open) || b.matching_dishes[0]!.rating - a.matching_dishes[0]!.rating || b.rating - a.rating);
+  return { restaurants: results.slice(0, f.limit ?? 5), hidden, note: explain(results.length, hidden) };
+}
+
+/** Counts of dishes that matched the request but were left out, so the agent can say why honestly. */
+const noneHidden = () => ({ allergen: 0, diet: 0, closed: 0, over_price: 0, too_slow: 0 });
+
+function explain(found: number, h: ReturnType<typeof noneHidden>): string {
+  const why = [
+    h.allergen && `${h.allergen} contain an allergen to avoid`, h.diet && `${h.diet} don't fit the diet`,
+    h.over_price && `${h.over_price} cost too much`, h.too_slow && `${h.too_slow} would arrive too late`,
+    h.closed && `${h.closed} are from closed restaurants`,
+  ].filter(Boolean).join(", ");
+  if (found) return why ? `Left out: ${why}.` : "Nothing was left out.";
+  return why ? `Nothing fits. Matching dishes were left out: ${why}.` : "Nothing on any menu in this city matches.";
+}
+
+export async function getRestaurant(sql: Sql, id: string): Promise<Restaurant> {
+  const [r] = await sql.query<Restaurant>("SELECT * FROM restaurants WHERE id = $1", [id.trim().toUpperCase()]);
+  if (!r) throw new TwiggyError("NOT_FOUND", `There is no restaurant with id "${id}".`, "Use an id from search_restaurants, such as R001.");
+  return r;
+}
+
+export async function getDish(sql: Sql, id: string): Promise<{ dish: Dish; restaurant: Restaurant }> {
+  const [dish] = await sql.query<Dish>("SELECT * FROM dishes WHERE id = $1", [id.trim().toUpperCase()]);
+  if (!dish) throw new TwiggyError("NOT_FOUND", `There is no dish with id "${id}".`, "Use a dish id from search_restaurants or get_menu, such as D0001.");
+  return { dish, restaurant: await getRestaurant(sql, dish.restaurant_id) };
+}
+
+export async function getMenu(sql: Sql, user: User, restaurantId: string, f: { avoid_allergens?: string[]; diet?: Diet; only_orderable?: boolean } = {}) {
+  const r = await getRestaurant(sql, restaurantId);
+  const dishes = await sql.query<Dish>("SELECT * FROM dishes WHERE restaurant_id = $1 ORDER BY id", [r.id]);
+  const eater = eaterFor(user, f);
+  const card = restaurantCard(r, user);
+  const cards = dishes.sort(byAppeal).map((d) => dishCard(d, card.travel_minutes, checkDish(d, r, eater, user.city)));
+  const orderable = cards.filter((d) => d.can_order);
+  return {
+    restaurant: card,
+    dishes: f.only_orderable ? orderable : [...orderable, ...cards.filter((d) => !d.can_order)],
+    orderable_count: orderable.length,
+  };
+}

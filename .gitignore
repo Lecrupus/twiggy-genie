@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.data/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+coverage/
+.vercel/
+.claude/
+.impeccable/
