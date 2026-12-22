@@ -174,6 +174,28 @@ describe("changing an order", () => {
     expect(r.options!.length).toBeGreaterThan(1); for (const o of r.options!) expect(o.eta_minutes).toBeLessThanOrEqual(35);
   });
 
+  it("doesn't order when 'do kar do' asks for two", async () => {
+    const { say } = await chat({ diet: "nonveg", city: "Bengaluru" });
+    await say("butter chicken");
+    const r = await say("do kar do");
+    expect(r.order).toBeUndefined(); expect(r.tools).not.toContain("place_order"); expect(items(r)).toEqual(["2 Butter Chicken"]);
+    expect((await say("haan kar do")).order!.status).toBe("PLACED");
+    expect((await say("aur kitna time lagega?")).tools).toContain("track_order");
+  });
+
+  it("adds an optional dish only if the same restaurant has it", async () => {
+    const { say } = await chat({ diet: "veg", city: "Pune" });
+    await say("chole bhature");
+    const r = await say("add two gulab jamuns if they have it, otherwise leave it");
+    expect(items(r)).toEqual(["1 Chole Bhature"]); expect(r.text).toMatch(/no gulab jamun.*left your order as it is/);
+  });
+
+  it("adds the dish it just described", async () => {
+    const { say } = await chat({ diet: "nonveg", city: "Delhi" });
+    expect((await say("what's in the kung pao chicken?")).text).toMatch(/contains peanut, soy/);
+    expect(items(await say("ok add it"))).toEqual(["1 Kung Pao Chicken"]);
+  });
+
   it("keeps the cart when the answer to an offer is no", async () => {
     const { say } = await chat({ diet: "veg", city: "Delhi" });
     const before = (await say("pav bhaji")).preview!;

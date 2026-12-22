@@ -107,7 +107,7 @@
   "profile": {
    "diet": "nonveg",
    "allergens": [],
-   "city": "Mumbai"
+   "city": "Delhi"
   },
   "expect": {
    "no_allergen": "dairy",

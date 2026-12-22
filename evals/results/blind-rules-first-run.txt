@@ -1,0 +1,104 @@
+
+✗ B03 (Pune) order me lunch, I have a meeting in 35 minutes
+  No preview to confirm
+  User: order me lunch, I have a meeting in 35 minutes
+  Genie: Happy to. What are you in the mood for: a biryani, something South Indian, street food, or a dessert?
+
+✗ B04 (Hyderabad) 2 veg biryani 1 egg biryani
+  Didn't preview it in the first reply; No Veg Dum Biryani in Paneer Biryani (Special); No Egg Biryani in Paneer Biryani (Special)
+  User: 2 veg biryani 1 egg biryani
+  Genie: Biryani egg biryani doesn't fit your veg diet, so I won't add it. These are safe for you and come closest. Want one of them?
+  User: the first one
+  Genie: 2 Paneer Biryani (Special) from Tiffin Express 76, spice 4 of 5. That's ₹686, reaching you in about 22 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-1ADE579D placed with Tiffin Express 76. ₹686, arriving in about 22 minutes. I'll post updates here.
+
+✗ B05 (Delhi) butter chicken
+  Expected 2, got 1; No Butter Chicken in Pav Bhaji (Regular)
+  User: butter chicken
+  Genie: Butter Chicken (Special) from Dragon Express 9, spice 2 of 5. That's ₹409, reaching you in about 37 minutes. Shall I place the order?
+  User: my friend is joining, so one more
+  Genie: I couldn't find joining on any menu in Delhi. These are safe for you and come closest. Some are from other restaurants, so choosing one of those replaces your cart. Want one of them?
+  User: the first one
+  Genie: Pav Bhaji (Regular) from Dosa Cafe 21, spice 2 of 5. That's ₹92, reaching you in about 28 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-77593E1E placed with Dosa Cafe 21. ₹92, arriving in about 28 minutes. I'll post updates here.
+
+✗ B06 (Bengaluru) butter chicken
+  ₹231 isn't cheaper than ₹231
+  User: butter chicken
+  Genie: Butter Chicken (Large) from Chaat House 49, spice 1 of 5. That's ₹231, reaching you in about 38 minutes. Shall I place the order?
+  User: hmm that's a lot of money. cheaper?
+  Genie: I don't know "lot money" as a dish here, so I left your order as it is. That's ₹231, reaching you in about 38 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-BA7A2391 placed with Chaat House 49. ₹231, arriving in about 38 minutes. I'll post updates here.
+
+✗ B09 (Pune) aloo paratha
+  Expected 3, got 1
+  User: aloo paratha
+  Genie: Aloo Paratha (Regular) from Dosa House 41, spice 3 of 5. That's ₹228, reaching you in about 45 minutes. Shall I place the order?
+  User: make it 3, and is it vegan?
+  Genie: Aloo Paratha (Regular): spice 3 of 5, vegetarian, contains gluten, dairy, ₹228 each. That's ₹228, reaching you in about 45 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-73C46B5F placed with Dosa House 41. ₹228, arriving in about 45 minutes. I'll post updates here.
+
+✗ B11 (Hyderabad) which dish is the spiciest you've got?
+  Not spicy enough: 4
+  User: which dish is the spiciest you've got?
+  Genie: I couldn't find spiciest on any menu in Hyderabad. These are safe for you and come closest. Want one of them?
+  User: the first one
+  Genie: Crab Masala (Large) from Spice Kitchen 16, spice 4 of 5. That's ₹395, reaching you in about 33 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-E51EA64F placed with Spice Kitchen 16. ₹395, arriving in about 33 minutes. I'll post updates here.
+
+✗ B15 (Mumbai) idli sambar
+  Last reply doesn't say /gluten/
+  User: idli sambar
+  Genie: Idli Sambar (Regular) from Desi Kitchen 74, spice 2 of 5. That's ₹272, reaching you in about 43 minutes. Shall I place the order?
+  User: wait, I'm allergic to gluten
+  Genie: Noted, nothing with gluten. Your order is fine as it is. That's ₹272, reaching you in about 43 minutes. Shall I place the order?
+  User: so is this okay for me?
+  Genie: It's from Desi Kitchen 74, a South Indian place rated 4.6, 5.9 km away. The dish itself is rated 4.6. That's ₹272, reaching you in about 43 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-9C42A80B placed with Desi Kitchen 74. ₹272, arriving in about 43 minutes. I'll post updates here.
+
+✗ B16 (Hyderabad) paneer biryani
+  Last reply doesn't say /nut/
+  User: paneer biryani
+  Genie: Paneer Biryani (Special) from Tiffin Express 76, spice 4 of 5. That's ₹343, reaching you in about 22 minutes. Shall I place the order?
+  User: no nuts please
+  Genie: I took Paneer Biryani (Special) out of your cart because of what you just told me. What would you like instead?
+  User: yes
+  Genie: There's nothing to confirm yet. What would you like to eat?
+
+✗ B23 (Bengaluru) food for a toddler, nothing spicy
+  Too spicy: 3
+  User: food for a toddler, nothing spicy
+  Genie: I couldn't find toddler on any menu in Bengaluru. These are safe for you and come closest. Want one of them?
+  User: the first one
+  Genie: Masala Dosa (Combo) from Chaat Hub 1, spice 3 of 5. That's ₹343, reaching you in about 37 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-3380B46C placed with Chaat Hub 1. ₹343, arriving in about 37 minutes. I'll post updates here.
+
+✗ B38 (Chennai) masala dosa
+  Last reply doesn't say /large/
+  User: masala dosa
+  Genie: Masala Dosa (Large) from Masala Junction 18, spice 1 of 5. Also good: Mysore Masala Dosa (Combo) (₹272). That's ₹341, reaching you in about 57 minutes. Shall I place the order?
+  User: is there a bigger one?
+  Genie: Your order already fits that. That's ₹341, reaching you in about 57 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-29B070E8 placed with Masala Junction 18. ₹341, arriving in about 57 minutes. I'll post updates here.
+
+ {
+  set: 'blind',
+  engine: 'rule-based planner',
+  date: '2026-12-22T15:47:36.831Z',
+  intents: 40,
+  passed: 30,
+  constraint_violations: 0,
+  avg_tool_calls: 6.2,
+  avg_turns: 2.5,
+  latency_ms_per_turn: { p50: 1014, p95: 4091 },
+  tokens: { input: 0, output: 0 },
+  cost_usd_per_intent: 0
+}

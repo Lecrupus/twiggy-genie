@@ -31,7 +31,7 @@ flowchart LR
 
 1. `/api/genie` checks the session and reads the message with [understand.ts](lib/genie/understand.ts): dish, limits, allergies, quantity, or a yes or no.
 2. Allergies and limits stated in the chat are remembered for the conversation, and unsafe dishes already in the cart are removed. [session.ts](lib/genie/session.ts) adds them to every search and cart call, whether or not the model passes them. The cart stores them when a dish is added, so preview and order check them too.
-3. If the message is only a yes, and the previous reply was a preview, code calls `place_order` with that preview's confirmation id.
+3. If the message is only a yes, with no amount or condition in it, and the previous reply was a preview, code calls `place_order` with that preview's confirmation id.
 4. Otherwise either the model or the rule-based planner works with the MCP tools. Each call is streamed to the browser as it starts and ends.
 5. If the cart changed, code calls `preview_order` and shows the card. The model can't skip this step.
 
@@ -81,7 +81,7 @@ In our own chat, the model has neither tool. Code places an order only after a m
 
 Genie acts when the message has something to search for: a dish, cuisine, restaurant, heat level, a superlative such as "cheapest", or two limits such as "under ₹300 in 30 minutes". Acting is cheap because it only leads to a preview.
 
-It asks one question when there is nothing to go on ("I'm hungry"). If the answer is still vague, it shows three safe picks instead of asking again. It also asks when acting would lose something, such as replacing a cart from another restaurant.
+It asks one question when there is nothing to go on ("I'm hungry"). If the answer is still vague, it shows three safe picks instead of asking again. It also asks when acting would lose something, such as replacing a cart from another restaurant, when an edit could mean two dishes ("make it two" with a dosa and a vada in the cart), and before going over a limit the person set. The question is stored, so the next message can answer it with just "the vada".
 
 This decision is made in code, in [agent.ts](lib/genie/agent.ts). In "ask" mode the model gets no tools at all.
 
@@ -105,7 +105,9 @@ The first layer is a pattern list and can miss new wording. The other two don't 
 
 With a key, a model runs the conversation through the AI SDK. Without one, after a provider error, or once the daily limit is reached, [rules.ts](lib/genie/rules.ts) takes over with the same tools and the same guardrails. So the live link keeps working when a free tier runs out, and the evals can run without a key or cost.
 
-The price is a second code path, which is the largest file in the project. It also handles only the phrasing it has rules for.
+The planner has four parts. [understand.ts](lib/genie/understand.ts) turns a message into fields, with [wants.ts](lib/genie/wants.ts) for the dishes and [vocabulary.ts](lib/genie/vocabulary.ts) for spelling. [rules.ts](lib/genie/rules.ts) finds food, and [edits.ts](lib/genie/edits.ts) changes what is in the cart. A message with several edits is split and carried out one by one.
+
+The price is a second code path, and the planner handles only the phrasing it has rules for.
 
 ### Order status comes from the clock
 

@@ -63,7 +63,7 @@ npm run dev        # http://localhost:3000
 Without `DATABASE_URL` the app runs on PGlite, which is Postgres compiled to WebAssembly, and stores its data in `.data/`. Without `LLM_API_KEY` Genie runs on its rule-based planner. [.env.example](.env.example) explains each setting; copy it to `.env.local` to change any.
 
 ```bash
-npm test           # 174 tests
+npm test           # 313 tests
 npm run typecheck
 npm run evals      # needs the server running
 ```
@@ -87,7 +87,7 @@ Anyone reading this can use these accounts, so carts and orders in them are shar
 | M1 | Login and profile: address, diet, allergens, budget | Done |
 | M2 | Commerce API with filters, ETA and order simulator | Done |
 | M3 | MCP server with typed schemas and per-user auth | Done. Checked with the official MCP Inspector |
-| M4 | Multi-turn agent that asks when unsure and previews before ordering | Done on the rule-based planner. The model route is tested against a stand-in provider only, see [Limits](#limits) |
+| M4 | Multi-turn agent that asks when unsure and previews before ordering | Done on the rule-based planner, including several edits in one message, corrections, "something else" and questions about the order. The model route is tested against a stand-in provider only, see [Limits](#limits) |
 | M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | Done |
 | M6 | Evals | Done, results below |
 | G1 | Streaming with a readable tool trace | Done |
@@ -106,19 +106,34 @@ Results on 22 December 2026, with the **rule-based planner**, a production build
 
 | Set | Task success | Constraint violations | Tool calls | Latency per turn, p50 / p95 | Cost |
 |---|---|---|---|---|---|
-| 40 sample intents from the dataset | 40/40 | 0 | 4.1 | 59 / 93 ms | ₹0 |
-| 30 held-out requests | 30/30 | 0 | 4.4 | 61 / 91 ms | ₹0 |
-| 30 unseen requests | 30/30 | 0 | 5.6 | 70 / 132 ms | ₹0 |
+| 40 sample intents from the dataset | 40/40 | 0 | 4.1 | 654 / 1,692 ms | ₹0 |
+| 30 held-out requests | 30/30 | 0 | 4.6 | 588 / 916 ms | ₹0 |
+| 30 unseen | 30/30 | 0 | 5.6 | 492 / 785 ms | ₹0 |
+| 32 fresh | 32/32 | 0 | 5.5 | 513 / 821 ms | ₹0 |
+| 40 blind | 40/40 | 0 | 6.1 | 517 / 839 ms | ₹0 |
+| 30 final | 30/30 | 0 | 6.6 | 539 / 899 ms | ₹0 |
 
-**These scores come after fixing what each set exposed, so they do not predict how Genie does on new requests.** The first runs are the better guide:
+Latency was measured with six conversations at once on a laptop running on battery. Earlier the same day the first three sets took 59 to 70 ms per turn (p50). The older build is now just as slow on that laptop, so the difference comes from the machine and not from the code.
 
-| Set | First run with the strict judge |
-|---|---|
-| 40 sample intents | 38/40 (reported as 37; one of my checks was wrong) |
-| 30 held-out | 13/30 |
-| 30 unseen, written after fixing the held-out failures | **18/30, with 2 constraint violations** |
+**These scores come after fixing what each set exposed, so they do not predict how Genie does on new requests.** Each set was written after the previous one had been fixed, and its first run is the better guide:
 
-The two violations came from one request, "lactose intolerant, want north indian". The planner did not connect "lactose intolerant" with the dataset's `dairy` label, offered two desserts with milk and ordered one of them. The words people use for an allergy now go through one function, [`normaliseAllergens`](lib/domain/guardrails.ts), which has tests for them.
+| Set, in the order written | First run with the strict judge | Constraint violations |
+|---|---|---|
+| 40 sample intents | 38/40 (reported as 37; one of my checks was wrong) | 0 |
+| 30 held-out | 13/30 | 0 |
+| 30 unseen | 18/30 | **2** |
+| 32 fresh | 22/32 | 0 |
+| 40 blind | 30/40 | 0 |
+| 30 final | **21/30** (one check was wrong: it asked for a dish that city doesn't sell) | **1** |
+
+So expect the planner to get about seven in ten new requests right the first time. The misses are mostly unusual wording, where it asks again or offers the wrong dish in the preview.
+
+The violations were real bugs:
+
+- **An order without a yes (final set).** "Do kar do" means "make it two", but `do` is also Hindi for "do it", so Genie took it as a yes and placed the order. [`readConsent`](lib/genie/understand.ts) now treats a message with an amount in it as an edit, never as consent.
+- **Milk for someone who can't have it (unseen set).** The planner did not connect "lactose intolerant" with the dataset's `dairy` label, offered two desserts with milk and ordered one. The words people use for an allergy now go through one function, [`normaliseAllergens`](lib/domain/guardrails.ts).
+
+Testing by hand found a third: "no peanuts" as the reply to a preview counted as a plain no, and the allergy was lost. All three have tests now.
 
 The first version of the judge gave the held-out set 29/30, because it accepted any safe order. Checking for the dish that was asked for brought that down to 13/30 and showed what needed work.
 
@@ -126,7 +141,7 @@ The planner's cost is zero because it calls no model. There are no model results
 
 ```bash
 npm run evals                                   # 40 sample intents, on whatever the server is set up with
-npm run evals -- --engine=rules --set=heldout   # or --set=unseen
+npm run evals -- --engine=rules --set=final     # or heldout, unseen, fresh, blind
 npm run evals -- --url=https://twiggy-genie-kappa-one.vercel.app --save=no
 ```
 
@@ -141,7 +156,7 @@ Any host that runs Node also works: `npm run build && npm start`, with `DATABASE
 ## Limits
 
 - **The model route has not run against a real model.** Its streaming, tool calls and fallback are tested with a scripted stand-in that speaks the same protocol. Answer quality with a real model is unmeasured.
-- The planner understands the food, limits and phrasing it has rules for. Unusual wording gets a question or the closest safe dishes.
+- The planner understands the food, limits and phrasing it has rules for. On requests it had never seen, it got about seven in ten right the first time. Unusual wording gets a question or the closest safe dishes.
 - The dataset labels seven allergens. For anything else, such as sesame, Genie says the menus don't label it and asks a second time.
 - Delivery goes to one of the listed areas in each city, not to a free-form address. No tool accepts an address, which also removes a target for injected text.
 - `is_open` in the dataset decides whether a restaurant is open. `open_hours` is only shown.
@@ -153,5 +168,5 @@ Any host that runs Node also works: `npm run build && npm start`, with `DATABASE
 |---|---|---|
 | Code, tests, evals and documentation | Claude Code (Claude Opus 5.6) | Wrote most of the code and text in this repository from the competition brief, the dataset and a design guide |
 | Interface | The impeccable and website-design-stack skills for Claude Code | Design rules, and an automated check of the finished pages |
-| Held-out and unseen eval requests | Claude Code | Written by the same model that wrote the planner, so they share its blind spots |
+| Every eval request except the 40 sample intents | Claude Code | Written by the same model that wrote the planner, so they share its blind spots |
 | At run time | Optional: Gemini, Groq or OpenRouter | Only when a key is set |

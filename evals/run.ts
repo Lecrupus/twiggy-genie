@@ -3,6 +3,7 @@
  *   npm run evals                                  40 sample intents, whatever engine the server is configured for
  *   npm run evals -- --engine=rules --set=heldout  30 requests written after the planner
  *   npm run evals -- --engine=rules --set=unseen   30 more, a third of them multi-turn, written after heldout was used to fix it
+ *   --set=fresh (32), --set=blind (40), --set=final (30): each written after the one before it was fixed. Their first runs are in results/.
  * Results are judged against the raw dataset files, never against what the server says about itself, and against
  * evals/checks.json: a safe order for the wrong dish is a failure.
  */

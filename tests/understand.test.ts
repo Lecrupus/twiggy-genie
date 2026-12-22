@@ -91,6 +91,21 @@ describe("spelling", () => {
   it.each(["something better", "call me when it's here", "I want to talk to someone"])("finds no dish in: %s", (text) => expect(understand(text).wants).toEqual([]));
 });
 
+describe("consent in Hinglish", () => {
+  it.each(["kar do", "haan kar do", "order kar do", "theek hai mangwa do", "please do", "do it", "ok place my order please"])("%s is a yes", (t) => expect(readConsent(t)).toBe("yes"));
+  // "Do" is also the number two. Reading it as a yes would place an order nobody confirmed.
+  it.each(["do kar do", "haan do kar do", "do mangwa do", "haan do", "do", "ok do", "do plate kar do"])("%s asks for two and is not a yes", (t) => { expect(readConsent(t)).toBeNull(); expect(understand(t).quantity).toBe(2); });
+  it.each(["this place looks good", "ok add it", "yes 2", "yes but two", "my order", "looks good"])("%s is not a yes", (t) => expect(readConsent(t)).toBeNull());
+  it.each(["two", "3", "double", "do", "teen", "ek aur", "one more"])("never takes a message with an amount as a yes: yes %s", (n) => { for (const t of [`yes ${n}`, `${n} kar do`, `ok ${n} please`, `haan ${n}`]) expect(readConsent(t)).toBeNull(); });
+});
+
+describe("a wish next to an allergy", () => {
+  it.each([
+    ["I'm allergic to shellfish. fish instead?", ["shellfish"], ["fish"]], ["no nuts, get me egg biryani", ["peanut", "tree_nut"], ["egg biryani"]], ["no dairy. can I get fish fry", ["dairy"], ["fish fry"]],
+    ["I'm allergic to nuts. dairy too", ["peanut", "tree_nut", "dairy"], []], ["allergic to peanuts and soy. and egg", ["peanut", "soy", "egg"], []], ["allergic to nuts, add egg to that list", ["peanut", "tree_nut", "egg"], []],
+  ])("%s", (text, avoid, wants) => { const u = understand(text); expect(u.avoid).toEqual(avoid); expect(u.wants.map((w) => w.query)).toEqual(wants); });
+});
+
 describe("consent", () => {
   it.each(["yes", "Yes please", "ok", "haan kar do", "go ahead", "Place the order", "confirm", "👍", "yes, place it", "theek hai kar do"])("%s is a yes", (t) => expect(readConsent(t)).toBe("yes"));
   it.each(["yes but make it two", "yes?", "is it spicy", "I said yes yesterday to something else", "good", "what if I say yes", "the order", ""])("%s is not", (t) => expect(readConsent(t)).not.toBe("yes"));

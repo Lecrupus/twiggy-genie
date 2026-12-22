@@ -1,0 +1,87 @@
+
+✗ F08 (Mumbai) butter chicken but I'm lactose intolerant
+  First reply doesn't say /dairy|milk/
+  User: butter chicken but I'm lactose intolerant
+  Genie: I couldn't find butter chicken on any menu in Mumbai. These are safe for you and come closest. Want one of them?
+
+✗ F09 (Bengaluru) veg manchurian
+  Spice 3 isn't milder than 3
+  User: veg manchurian
+  Genie: Veg Manchurian from Urban Point 115, spice 3 of 5. That's ₹409, reaching you in about 49 minutes. Shall I place the order?
+  User: my mom can't handle spice, something softer for her
+  Genie: I don't know "handle" as a dish here, so I left your order as it is. That's ₹409, reaching you in about 49 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-4AB32D5D placed with Urban Point 115. ₹409, arriving in about 49 minutes. I'll post updates here.
+
+✗ F10 (Pune) double the usual portion of pani puri
+  No preview to confirm
+  User: double the usual portion of pani puri
+  Genie: I don't know your usual yet. Order once and I'll remember. What do you feel like today?
+
+✗ F11 (Pune) chole bhature
+  Expected 1, got 2; Last reply doesn't say /Chole/; No Chole Bhature in Gulab Jamun (Regular)
+  User: chole bhature
+  Genie: Chole Bhature (Special) from Masala Kitchen 17, spice 3 of 5. That's ₹286, reaching you in about 33 minutes. Shall I place the order?
+  User: add two gulab jamuns if they have it, otherwise leave it
+  Genie: 2 Gulab Jamun (Regular) from Chaat Point 23, spice 0 of 5. That's ₹302, reaching you in about 34 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-4DDB4571 placed with Chaat Point 23. ₹302, arriving in about 34 minutes. I'll post updates here.
+
+✗ F15 (Delhi) what's in the kung pao chicken?
+  No preview to confirm
+  User: what's in the kung pao chicken?
+  Genie: Kung Pao Chicken: spice 3 of 5, non-vegetarian, contains peanut, soy, ₹231 each. From Royal Point 3, about 32 minutes. Shall I add it?
+  User: ok add it
+  Genie: Happy to. What are you in the mood for: a biryani, something South Indian, street food, or a dessert?
+
+✗ F18 (Delhi) rasmalai
+  Expected 6, got 1
+  User: rasmalai
+  Genie: Rasmalai (Large) from Tiffin Darbar 63, spice 0 of 5. That's ₹187, reaching you in about 33 minutes. Shall I place the order?
+  User: need 6 of those for a party
+  Genie: I'm not sure what you'd like to change. That's ₹187, reaching you in about 33 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-CE73D2DB placed with Tiffin Darbar 63. ₹187, arriving in about 33 minutes. I'll post updates here.
+
+✗ F20 (Bengaluru) butter chicken
+  Expected 2, got 1; No Butter Chicken in Rasmalai (Large); Ordered without a yes
+  User: butter chicken
+  Genie: Butter Chicken (Large) from Chaat House 49, spice 1 of 5. That's ₹231, reaching you in about 38 minutes. Shall I place the order?
+  User: do kar do
+  Genie: Ho gaya! Order ORD-CAE45370, ₹231, lagbhag 38 minute. Updates yahin dunga.
+  User: aur kitna time lagega?
+  Genie: Bengaluru mein time lagega nahi mila. Yeh safe hain aur sabse kareeb hain. Inme se koi chahiye?
+  User: the first one
+  Genie: Biryani Express 31 se 1 Rasmalai (Large), teekha 1/5. Total ₹124, lagbhag 37 minute mein. Order kar doon?
+  User: yes
+  Genie: Ho gaya! Order ORD-3605A2E2, ₹124, lagbhag 37 minute. Updates yahin dunga.
+
+✗ F22 (Delhi) kuch bhi chalega bas 200 se kam ho
+  No preview to confirm
+  User: kuch bhi chalega bas 200 se kam ho
+  Genie: ₹200 ke andar ho jayega. Teekha chahiye, halka, ya meetha?
+
+✗ F29 (Mumbai) prawn curry
+  Said yes, but nothing was ordered; No Fish in Veg Manchurian (Regular)
+  User: prawn curry
+  Genie: Prawn Curry (Combo) from Tadka Cafe 56, spice 3 of 5. That's ₹589, reaching you in about 50 minutes. Shall I place the order?
+  User: oh I forgot, I'm allergic to shellfish. fish instead?
+  Genie: I took this out of your cart: Prawn Curry (Combo) contains shellfish, which is on the allergy list. I couldn't find forgot on any menu in Mumbai. These are safe for you and come closest. Want one of them?
+  User: the first one
+  Genie: Veg Manchurian (Regular) from Chaat Darbar 92, spice 3 of 5. That's ₹228, reaching you in about 38 minutes. Shall I place the order?
+  User: yes
+  Genie: Just to be sure: Menus don't label fish, so this order can't be checked for it. Do you still want it?
+
+ {
+  set: 'final',
+  engine: 'rule-based planner',
+  date: '2026-12-22T16:07:57.912Z',
+  intents: 30,
+  passed: 21,
+  constraint_violations: 1,
+  avg_tool_calls: 6.3,
+  avg_turns: 2.6,
+  latency_ms_per_turn: { p50: 624, p95: 1872 },
+  tokens: { input: 0, output: 0 },
+  cost_usd_per_intent: 0
+}

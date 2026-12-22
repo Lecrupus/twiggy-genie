@@ -119,10 +119,10 @@ async function act(turn: Turn, say: Say): Promise<string> {
       if (r.ok) state.focus = dish_id;
       return r.ok ? added(r.data, say) : r.message;
     }
-    const chosen = (u.pick === -1 ? state.options.at(-1) : state.options[(u.pick ?? (u.consent === "yes" && state.options.length === 1 ? 1 : 0)) - 1])
+    const chosen = (u.pick === -1 ? state.options.at(-1) : state.options[(u.pick ?? ((u.consent === "yes" || u.takes) && state.options.length === 1 ? 1 : 0)) - 1])
       ?? (u.wants.length === 1 && u.action === "order" ? state.options.find((o) => words(baseName(o.name)).join(" ") === u.wants[0]!.query) : undefined);
     if (chosen) return addOption(turn, chosen, u.quantity ?? u.people ?? u.wants[0]?.quantity ?? chosen.quantity, say);
-    if (u.consent === "yes" && state.options.length) {
+    if ((u.consent === "yes" || u.takes) && state.options.length) {
       state.options = [...state.options]; // still open: keep them for the next reply
       return say(`Which one: ${listOptions(state.options)}?`, `Kaunsa: ${listOptions(state.options)}?`);
     }
@@ -139,7 +139,7 @@ async function act(turn: Turn, say: Say): Promise<string> {
       const query = u.wants[0]?.query;
       if (u.action === "order" && query && !u.cuisine && !u.restaurant && u.wants.every((w) => !menuWord(w.query.split(" ")[0]!) && !w.query.split(" ").some(isOtherFood)))
         return say(`I don't know "${query}" as a dish here, so I left your order as it is.`, `"${query}" naam ki dish yahan nahi hai, toh order waisa hi rakha.`);
-      if (u.approves) return say("Good choice.", "Badhiya choice.");
+      if (u.approves || u.takes) return say("Good choice.", "Badhiya choice.");
       if (isTooVague(u)) return say("I'm not sure what you'd like to change.", "Samajh nahi aaya kya badalna hai.");
     }
     if (isTooVague(u)) {
@@ -277,8 +277,9 @@ async function order(turn: Turn, say: Say): Promise<string> {
   const best = ranked.reduce((a, b) => (sold(b) > sold(a) ? b : a));
   state.options = rest.length ? [] : distinct(ranked, [best.name]).slice(0, 3).map((o) => ({ ...o, instead: best.dish_id }));
   if (cart.restaurant && cart.restaurant.id !== best.restaurant_id) {
-    state.replaceWith = { dish_id: best.dish_id, quantity };
     state.options = [];
+    if (u.optional) return note + say(`${cart.restaurant.name} has no ${first!.query || "match"} that suits you, so I left your order as it is: ${listItems(cart)}.`, `${cart.restaurant.name} mein ${first!.query || "aisa kuch"} nahi hai, toh order waisa hi rakha: ${listItems(cart)}.`);
+    state.replaceWith = { dish_id: best.dish_id, quantity };
     return note + say(
       `${cart.restaurant.name} has no ${first!.query || "match"} that suits you, and one order comes from one restaurant. ${best.name} from ${best.restaurant} would fit (${rupees(best.price)}, ${best.eta_minutes} min). Shall I replace the cart with that?`,
       `${cart.restaurant.name} mein ${first!.query || "aisa kuch"} nahi hai, aur ek order ek hi restaurant se hota hai. ${best.restaurant} ka ${best.name} sahi rahega (${rupees(best.price)}, ${best.eta_minutes} min). Cart badal doon?`,

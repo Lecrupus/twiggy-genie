@@ -1,0 +1,88 @@
+
+✗ N03 (Mumbai) mutton biryani
+  No preview to confirm
+  User: mutton biryani
+  Genie: Mutton Biryani from Masala Cafe 68, spice 4 of 5. That's ₹184, reaching you in about 40 minutes. Shall I place the order?
+  User: change it to chicken and make it 2
+  Genie: I don't see chicken in your cart. You have 1 Mutton Biryani. Which one do you mean?
+
+✗ N06 (Pune) what do you recommend under 200?
+  No preview to confirm
+  User: what do you recommend under 200?
+  Genie: Under ₹200 works. Do you want something spicy, something light, or a dessert?
+
+✗ N12 (Bengaluru) masala dosa and gulab jamun
+  First reply doesn't say /one restaurant|same restaurant|single restaurant|separate|together|one place|same place/
+  User: masala dosa and gulab jamun
+  Genie: Masala Dosa (Combo) from Chaat Hub 1, spice 3 of 5. Chaat Hub 1 has no gulab jamun that suits you, so I left that out. Also good: Mysore Masala Dosa (Regular) (₹272). That's ₹343, reaching you in about 37 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-BB555789 placed with Chaat Hub 1. ₹343, arriving in about 37 minutes. I'll post updates here.
+
+✗ N13 (Chennai) not biryani. anything else spicy with chicken
+  Still has Biryani
+  User: not biryani. anything else spicy with chicken
+  Genie: Your cart now has 1 Egg Biryani (Regular), 1 Hyderabadi Chicken Biryani. Also good: Hyderabadi Chicken Biryani (Large) (₹228), Paneer Biryani (Regular) (₹231), Veg Dum Biryani (₹231). That's ₹514, reaching you in about 48 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-1B9BA992 placed with Grill Darbar 108. ₹514, arriving in about 48 minutes. I'll post updates here.
+
+✗ N14 (Pune) no chicken today, maybe mutton or lamb
+  No Rogan Josh in Gulab Jamun (Regular)
+  User: no chicken today, maybe mutton or lamb
+  Genie: I couldn't find mutton mutton on any menu in Pune. These are safe for you and come closest. Want one of them?
+  User: the first one
+  Genie: Gulab Jamun (Regular) from Chaat Point 23, spice 0 of 5. That's ₹151, reaching you in about 34 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-0097DEC3 placed with Chaat Point 23. ₹151, arriving in about 34 minutes. I'll post updates here.
+
+✗ N16 (Mumbai) egg biryani
+  Last reply doesn't say /minute/
+  User: egg biryani
+  Genie: Egg Biryani (Special) from Tiffin Co 116, spice 3 of 5. That's ₹228, reaching you in about 42 minutes. Shall I place the order?
+  User: how long will it take?
+  Genie: You don't have an order to track yet.
+  User: yes
+  Genie: Here is your order as it stands. That's ₹228, reaching you in about 42 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-9E3E3E9A placed with Tiffin Co 116. ₹228, arriving in about 42 minutes. I'll post updates here.
+
+✗ N19 (Bengaluru) chhole bhature
+  First reply doesn't say /jain/
+  User: chhole bhature
+  Genie: Chole bhature doesn't fit your diet, so I won't add it. These are safe for you and come closest. Want one of them?
+
+✗ N21 (Pune) veg noodels
+  No Noodles in Gulab Jamun (Regular)
+  User: veg noodels
+  Genie: I couldn't find noodel on any menu in Pune. These are safe for you and come closest. Want one of them?
+  User: the first one
+  Genie: Gulab Jamun (Regular) from Chaat Point 23, spice 0 of 5. That's ₹151, reaching you in about 34 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-C2BA9930 placed with Chaat Point 23. ₹151, arriving in about 34 minutes. I'll post updates here.
+
+✗ N24 (Bengaluru) gulab jamun, 6 pieces
+  No preview to confirm
+  User: gulab jamun, 6 pieces
+  Genie: Gulab Jamun from Biryani Express 31, spice 1 of 5. Biryani Express 31 has no piece that suits you, so I left that out. That's ₹187, reaching you in about 42 minutes. Shall I place the order?
+  User: actually 4
+  Genie: Happy to. What are you in the mood for: a veg biryani, something South Indian, street food, or a dessert?
+
+✗ N27 (Pune) kadai paneer
+  No preview to confirm
+  User: kadai paneer
+  Genie: Kadai Paneer (Special) from Masala Kitchen 17, spice 3 of 5. That's ₹228, reaching you in about 23 minutes. Shall I place the order?
+  User: no, forget it, start over with dal makhani
+  Genie: Your cart is empty now. What would you like instead?
+
+ {
+  set: 'fresh',
+  engine: 'rule-based planner',
+  date: '2026-12-22T15:15:12.768Z',
+  intents: 32,
+  passed: 22,
+  constraint_violations: 0,
+  avg_tool_calls: 5.3,
+  avg_turns: 2.1,
+  latency_ms_per_turn: { p50: 1087, p95: 2250 },
+  tokens: { input: 0, output: 0 },
+  cost_usd_per_intent: 0
+}

@@ -111,7 +111,7 @@ export async function runTurn(input: TurnInput) {
       const answersOffer = state.options.length > 0 || state.replaceWith !== null;
       const editsNothing = ["quantity", "more", "swap", "remove"].includes(u.action) && !cart.items.length && !u.wants.length;
       const refines = state.topic !== null && (setsLimits(u) || u.compare !== null); // "under 200 then", after a biryani was too dear
-      const mustAsk = editsNothing || (u.action === "order" && isTooVague(u) && !cart.items.length && !answersOffer && !refines && !state.asked && !u.delegates && u.maxEta === null && !u.cannot.length && !u.elsewhere && !u.avoid.length);
+      const mustAsk = editsNothing || (u.action === "order" && isTooVague(u) && !cart.items.length && !answersOffer && !refines && !state.asked && !u.delegates && !u.takes && u.maxEta === null && !u.cannot.length && !u.elsewhere && !u.avoid.length);
 
       const llm = input.engine === "rules" ? null : input.model ?? configuredModel();
       if (input.engine === "llm" && !llm) throw new Error("No LLM is configured: set LLM_API_KEY.");
@@ -152,7 +152,7 @@ export async function runTurn(input: TurnInput) {
       }
 
       // A question about the order, or something Genie didn't follow, then back to it: the yes that comes next needs a fresh preview.
-      const backToOrder = ["question", "order"].includes(u.action) || editFailed(u) || (waiting && ["thanks", "help"].includes(u.action));
+      const backToOrder = ["question", "order", "add"].includes(u.action) || editFailed(u) || (waiting && ["thanks", "help"].includes(u.action));
       if (backToOrder && cart.items.length && !tools.cartChanged && !state.options.length && !state.replaceWith && !state.question) return askToConfirm(tools.preview);
       if (!tools.cartChanged && !tools.preview) return;
       const after = await cartNow();

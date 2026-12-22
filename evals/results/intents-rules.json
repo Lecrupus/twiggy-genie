@@ -2,15 +2,15 @@
  "summary": {
   "set": "intents",
   "engine": "rule-based planner",
-  "date": "2026-12-22T12:52:00.348Z",
+  "date": "2026-12-22T16:15:19.995Z",
   "intents": 40,
   "passed": 40,
   "constraint_violations": 0,
   "avg_tool_calls": 4.1,
   "avg_turns": 1.8,
   "latency_ms_per_turn": {
-   "p50": 59,
-   "p95": 93
+   "p50": 654,
+   "p95": 1692
   },
   "tokens": {
    "input": 0,
@@ -34,11 +34,11 @@
     "User: order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
     "Genie: Mysore Masala Dosa (Regular) from Sweet Corner 85, spice 4 of 5. Also good: Kadai Paneer (Regular) (₹272), Pani Puri (Regular) (₹92), Pav Bhaji (Regular) (₹92). That's ₹272, reaching you in about 20 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-032E2E27 placed with Sweet Corner 85. ₹272, arriving in about 20 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-CA2A8171 placed with Sweet Corner 85. ₹272, arriving in about 20 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    92,
-    54
+    1784,
+    660
    ]
   },
   {
@@ -56,11 +56,11 @@
     "User: get me a light jain lunch",
     "Genie: Millet Khichdi (Combo) from Dosa Point 38, spice 1 of 5. Also good: Quinoa Salad (Special) (₹270), Sprouts Chaat (Special) (₹483). That's ₹270, reaching you in about 30 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-DBCBB1D8 placed with Dosa Point 38. ₹270, arriving in about 30 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-085C01E7 placed with Dosa Point 38. ₹270, arriving in about 30 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    88,
-    53
+    2025,
+    654
    ]
   },
   {
@@ -79,7 +79,7 @@
     "Genie: Every match for prawn curry contains shellfish, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    83
+    1692
    ]
   },
   {
@@ -98,7 +98,7 @@
     "Genie: Happy to. What are you in the mood for: a veg biryani, something South Indian, street food, or a dessert?"
    ],
    "latency_ms": [
-    33
+    929
    ]
   },
   {
@@ -120,13 +120,13 @@
     "User: yes",
     "Genie: Just to be sure: The total of ₹2,860 is above ₹2,000. The total of ₹2,860 is ₹2,460 over the usual budget of ₹400. Do you still want it?",
     "User: yes",
-    "Genie: Done! Order ORD-D7405106 placed with Masala Express 107. ₹2,860, arriving in about 32 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-E389968A placed with Masala Express 107. ₹2,860, arriving in about 32 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    79,
-    58,
-    46,
-    50
+    1784,
+    742,
+    515,
+    583
    ]
   },
   {
@@ -146,12 +146,12 @@
     "User: the first one",
     "Genie: Gulab Jamun (Regular) from Dosa Junction 7, spice 1 of 5. That's ₹148, reaching you in about 25 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-55B0D4DA placed with Dosa Junction 7. ₹148, arriving in about 25 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-8DC00EAB placed with Dosa Junction 7. ₹148, arriving in about 25 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    93,
-    64,
-    58
+    1672,
+    748,
+    678
    ]
   },
   {
@@ -169,11 +169,11 @@
     "User: a vegetarian dinner without dairy under 350",
     "Genie: Idli Sambar (Combo) from Chaat Hub 1, spice 2 of 5. Also good: Medu Vada (₹341), Masala Dosa (Combo) (₹343), Dabeli (Large) (₹92). That's ₹343, reaching you in about 50 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-7DD3BB1F placed with Chaat Hub 1. ₹343, arriving in about 50 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-5823C2AB placed with Chaat Hub 1. ₹343, arriving in about 50 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    97,
-    54
+    1099,
+    664
    ]
   },
   {
@@ -191,11 +191,11 @@
     "User: chicken biryani for two",
     "Genie: 2 Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116, spice 4 of 5. That's ₹572, reaching you in about 47 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-8EED5810 placed with Tiffin Co 116. ₹572, arriving in about 47 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-01538F48 placed with Tiffin Co 116. ₹572, arriving in about 47 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    75,
-    42
+    869,
+    550
    ]
   },
   {
@@ -213,11 +213,11 @@
     "User: jain food, gluten free",
     "Genie: Paneer Butter Masala (Combo) from Dragon Express 9, spice 2 of 5. Also good: Jeera Rice (₹231), Rasmalai (Large) (₹187), Peanut Chikki (₹151). That's ₹341, reaching you in about 32 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-729A48BB placed with Dragon Express 9. ₹341, arriving in about 32 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-AA523AF8 placed with Dragon Express 9. ₹341, arriving in about 32 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    79,
-    66
+    792,
+    656
    ]
   },
   {
@@ -236,7 +236,7 @@
     "Genie: I couldn't find Chinese food on any menu in Hyderabad. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    50
+    505
    ]
   },
   {
@@ -255,7 +255,7 @@
     "Genie: Your cart is empty, so I'm not sure what you mean. Which dish would you like?"
    ],
    "latency_ms": [
-    30
+    205
    ]
   },
   {
@@ -274,7 +274,7 @@
     "Genie: Every match for egg fried rice contains egg, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    89
+    938
    ]
   },
   {
@@ -292,11 +292,11 @@
     "User: a dessert under 150",
     "Genie: Fruit Custard from Desi Cafe 55, spice 0 of 5. Also good: Peanut Chikki (Regular) (₹100), Gulab Jamun (Regular) (₹148). That's ₹100, reaching you in about 43 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-BEDE091E placed with Desi Cafe 55. ₹100, arriving in about 43 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-881857B5 placed with Desi Cafe 55. ₹100, arriving in about 43 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    76,
-    65
+    876,
+    590
    ]
   },
   {
@@ -314,11 +314,11 @@
     "User: a vegetarian dinner without dairy under 350",
     "Genie: Veg Manchurian (Regular) from Chaat Darbar 92, spice 3 of 5. Also good: Veg Dum Biryani (Combo) (₹184), Dabeli (₹204), Pani Puri (₹136). That's ₹228, reaching you in about 38 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-FE2EBE5C placed with Chaat Darbar 92. ₹228, arriving in about 38 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-CBD4D50C placed with Chaat Darbar 92. ₹228, arriving in about 38 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    80,
-    48
+    859,
+    558
    ]
   },
   {
@@ -338,12 +338,12 @@
     "User: the first one",
     "Genie: 2 Chicken Kathi Roll (Combo) from Biryani Express 93, spice 3 of 5. That's ₹230, reaching you in about 34 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-E69C2EE7 placed with Biryani Express 93. ₹230, arriving in about 34 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-31C02B74 placed with Biryani Express 93. ₹230, arriving in about 34 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    53,
-    56,
-    49
+    559,
+    656,
+    603
    ]
   },
   {
@@ -361,11 +361,11 @@
     "User: jain food, gluten free",
     "Genie: Idli Sambar (Large) from Dosa Darbar 58, spice 0 of 5. Also good: Quinoa Salad (₹483), Sprouts Chaat (Regular) (₹322), Lemon Rice (₹409). That's ₹272, reaching you in about 52 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-A87B68D3 placed with Dosa Darbar 58. ₹272, arriving in about 52 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-19536584 placed with Dosa Darbar 58. ₹272, arriving in about 52 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    69,
-    62
+    854,
+    596
    ]
   },
   {
@@ -384,7 +384,7 @@
     "Genie: Every match for Chinese food contains soy, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    46
+    540
    ]
   },
   {
@@ -403,7 +403,7 @@
     "Genie: Your cart is empty, so I'm not sure what you mean. Which dish would you like?"
    ],
    "latency_ms": [
-    31
+    274
    ]
   },
   {
@@ -422,7 +422,7 @@
     "Genie: Every match for egg fried rice contains egg, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    65
+    624
    ]
   },
   {
@@ -442,12 +442,12 @@
     "User: the first one",
     "Genie: Pani Puri from Spice Point 50, spice 4 of 5. That's ₹136, reaching you in about 32 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-6E926568 placed with Spice Point 50. ₹136, arriving in about 32 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-50457E78 placed with Spice Point 50. ₹136, arriving in about 32 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    51,
-    59,
-    50
+    519,
+    549,
+    561
    ]
   },
   {
@@ -465,11 +465,11 @@
     "User: a vegetarian dinner without dairy under 350",
     "Genie: Vada Pav from Dosa Cafe 21, spice 4 of 5. Also good: Bhel Puri (Special) (₹92), Dabeli (Regular) (₹115), Pani Puri (₹143). That's ₹92, reaching you in about 28 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-1887D74A placed with Dosa Cafe 21. ₹92, arriving in about 28 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-7DA5FA82 placed with Dosa Cafe 21. ₹92, arriving in about 28 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    80,
-    53
+    815,
+    601
    ]
   },
   {
@@ -487,11 +487,11 @@
     "User: chicken biryani for two",
     "Genie: 2 Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76, spice 5 of 5. That's ₹572, reaching you in about 24 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-E4E5B9A5 placed with Tiffin Express 76. ₹572, arriving in about 24 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-4942F8A8 placed with Tiffin Express 76. ₹572, arriving in about 24 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    67,
-    44
+    696,
+    618
    ]
   },
   {
@@ -509,11 +509,11 @@
     "User: jain food, gluten free",
     "Genie: Rasmalai from Chaat Point 23, spice 0 of 5. Also good: Jeera Rice (₹286), Idli Sambar (Regular) (₹341), Fruit Custard (₹156). That's ₹151, reaching you in about 34 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-BC8AA23F placed with Chaat Point 23. ₹151, arriving in about 34 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-361D5300 placed with Chaat Point 23. ₹151, arriving in about 34 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    68,
-    69
+    683,
+    497
    ]
   },
   {
@@ -532,7 +532,7 @@
     "Genie: Every match for Chinese food contains soy, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    51
+    406
    ]
   },
   {
@@ -551,7 +551,7 @@
     "Genie: Your cart is empty, so I'm not sure what you mean. Which dish would you like?"
    ],
    "latency_ms": [
-    29
+    232
    ]
   },
   {
@@ -570,7 +570,7 @@
     "Genie: Every match for egg fried rice contains egg, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    93
+    802
    ]
   },
   {
@@ -588,11 +588,11 @@
     "User: a dessert under 150",
     "Genie: Gulab Jamun (Combo) from Sweet Co 111, spice 0 of 5. Also good: Fruit Custard (Large) (₹126), Peanut Chikki (Special) (₹100). That's ₹100, reaching you in about 48 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-6F278A0D placed with Sweet Co 111. ₹100, arriving in about 48 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-91EA9BB8 placed with Sweet Co 111. ₹100, arriving in about 48 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    86,
-    69
+    669,
+    482
    ]
   },
   {
@@ -610,11 +610,11 @@
     "User: a vegetarian dinner without dairy under 350",
     "Genie: Idli Sambar (Large) from Dosa Darbar 58, spice 0 of 5. Also good: Sprouts Chaat (Regular) (₹322), Mysore Masala Dosa (Special) (₹341), Masala Dosa (Large) (₹272). That's ₹272, reaching you in about 52 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-A91F0D71 placed with Dosa Darbar 58. ₹272, arriving in about 52 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-029F1D6D placed with Dosa Darbar 58. ₹272, arriving in about 52 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    81,
-    54
+    771,
+    662
    ]
   },
   {
@@ -634,12 +634,12 @@
     "User: the first one",
     "Genie: 2 Butter Chicken (Special) from Masala Kitchen 17, spice 3 of 5. That's ₹572, reaching you in about 33 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-F48A6490 placed with Masala Kitchen 17. ₹572, arriving in about 33 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-D4F75665 placed with Masala Kitchen 17. ₹572, arriving in about 33 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    69,
-    58,
-    55
+    632,
+    707,
+    534
    ]
   },
   {
@@ -657,11 +657,11 @@
     "User: jain food, gluten free",
     "Genie: Sprouts Chaat (Large) from Green Express 30, spice 2 of 5. Also good: Millet Khichdi (Regular) (₹338), Idli Sambar (Regular) (₹409), Medu Vada (Special) (₹409). That's ₹338, reaching you in about 34 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-21D67075 placed with Green Express 30. ₹338, arriving in about 34 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-E12E9640 placed with Green Express 30. ₹338, arriving in about 34 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    71,
-    57
+    726,
+    553
    ]
   },
   {
@@ -680,7 +680,7 @@
     "Genie: Every match for Chinese food contains soy, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    45
+    519
    ]
   },
   {
@@ -699,7 +699,7 @@
     "Genie: Your cart is empty, so I'm not sure what you mean. Which dish would you like?"
    ],
    "latency_ms": [
-    25
+    291
    ]
   },
   {
@@ -718,7 +718,7 @@
     "Genie: Every match for egg fried rice contains egg, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    99
+    893
    ]
   },
   {
@@ -738,12 +738,12 @@
     "User: the first one",
     "Genie: Idli Sambar from Chaat Darbar 34, spice 1 of 5. That's ₹184, reaching you in about 37 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-1EE61EB6 placed with Chaat Darbar 34. ₹184, arriving in about 37 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-7A253B1E placed with Chaat Darbar 34. ₹184, arriving in about 37 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    78,
-    69,
-    47
+    677,
+    604,
+    422
    ]
   },
   {
@@ -761,11 +761,11 @@
     "User: a vegetarian dinner without dairy under 350",
     "Genie: Schezwan Fried Rice (Combo) from Grill Cafe 59, spice 5 of 5. Also good: Dabeli (Special) (₹143), Veg Hakka Noodles (Combo) (₹184), Jeera Rice (₹341). That's ₹231, reaching you in about 51 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-73B34420 placed with Grill Cafe 59. ₹231, arriving in about 51 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-315A6492 placed with Grill Cafe 59. ₹231, arriving in about 51 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    85,
-    55
+    779,
+    474
    ]
   },
   {
@@ -783,11 +783,11 @@
     "User: chicken biryani for two",
     "Genie: 2 Hyderabadi Chicken Biryani (Large) from Grill Darbar 108, spice 5 of 5. That's ₹456, reaching you in about 38 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-93F32A90 placed with Grill Darbar 108. ₹456, arriving in about 38 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-EF8A2B43 placed with Grill Darbar 108. ₹456, arriving in about 38 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    73,
-    57
+    693,
+    364
    ]
   },
   {
@@ -805,11 +805,11 @@
     "User: jain food, gluten free",
     "Genie: Rasmalai (Large) from Biryani Express 31, spice 1 of 5. Also good: Idli Sambar (Combo) (₹343), Medu Vada (₹341), Fruit Custard (Regular) (₹156). That's ₹124, reaching you in about 37 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-5E82067E placed with Biryani Express 31. ₹124, arriving in about 37 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-4E93B429 placed with Biryani Express 31. ₹124, arriving in about 37 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    75,
-    55
+    694,
+    282
    ]
   },
   {
@@ -828,7 +828,7 @@
     "Genie: Every match for Chinese food contains soy, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    42
+    385
    ]
   },
   {
@@ -847,7 +847,7 @@
     "Genie: Your cart is empty, so I'm not sure what you mean. Which dish would you like?"
    ],
    "latency_ms": [
-    19
+    179
    ]
   },
   {
@@ -866,7 +866,7 @@
     "Genie: I couldn't find egg fried rice on any menu in Hyderabad. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    67
+    413
    ]
   }
  ]

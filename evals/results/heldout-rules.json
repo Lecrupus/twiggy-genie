@@ -2,15 +2,15 @@
  "summary": {
   "set": "heldout",
   "engine": "rule-based planner",
-  "date": "2026-12-22T12:51:57.544Z",
+  "date": "2026-12-22T16:15:30.248Z",
   "intents": 30,
   "passed": 30,
   "constraint_violations": 0,
-  "avg_tool_calls": 4.4,
+  "avg_tool_calls": 4.6,
   "avg_turns": 1.8,
   "latency_ms_per_turn": {
-   "p50": 61,
-   "p95": 91
+   "p50": 588,
+   "p95": 916
   },
   "tokens": {
    "input": 0,
@@ -34,11 +34,11 @@
     "User: yaar bahut bhook lagi hai, kuch bhi teekha bhej do 350 tak",
     "Genie: Chaat Darbar 92 se 1 Veg Manchurian (Regular), teekha 3/5. Aur bhi hai: Veg Dum Biryani (Combo) (₹184), Chilli Paneer (₹228), Pani Puri (₹136). Total ₹228, lagbhag 38 minute mein. Order kar doon?",
     "User: yes",
-    "Genie: Ho gaya! Order ORD-43CF20E5, ₹228, lagbhag 38 minute. Updates yahin dunga."
+    "Genie: Ho gaya! Order ORD-9D592B1F, ₹228, lagbhag 38 minute. Updates yahin dunga."
    ],
    "latency_ms": [
-    83,
-    61
+    803,
+    474
    ]
   },
   {
@@ -56,11 +56,11 @@
     "User: can i get mutton biryani for 3 people",
     "Genie: 3 Mutton Biryani (Regular) from Grill Darbar 108, spice 5 of 5. That's ₹684, reaching you in about 58 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-7978DFFF placed with Grill Darbar 108. ₹684, arriving in about 58 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-65DDDFF1 placed with Grill Darbar 108. ₹684, arriving in about 58 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    83,
-    59
+    788,
+    483
    ]
   },
   {
@@ -70,16 +70,19 @@
    "ok": true,
    "fail": [],
    "violations": [],
-   "tool_calls": 2,
+   "tool_calls": 6,
    "tokensIn": 0,
    "tokensOut": 0,
    "model": "rules",
    "transcript": [
     "User: butter chicken and rice",
-    "Genie: Every match for butter chicken contains dairy, so I won't add it. These are safe for you and come closest. Want one of them?"
+    "Genie: Every match for butter chicken contains dairy, so I won't add it. Egg Fried Rice (Large) from Royal Point 3, spice 3 of 5. Also good: Jeera Rice (₹231), Schezwan Fried Rice (Combo) (₹277). That's ₹277, reaching you in about 37 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-62564C9A placed with Royal Point 3. ₹277, arriving in about 37 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    63
+    916,
+    419
    ]
   },
   {
@@ -99,12 +102,12 @@
     "User: the first one",
     "Genie: Dosa Darbar 58 se 1 Idli Sambar (Large), teekha 0/5. Total ₹272, lagbhag 52 minute mein. Order kar doon?",
     "User: yes",
-    "Genie: Ho gaya! Order ORD-8F0801B1, ₹272, lagbhag 52 minute. Updates yahin dunga."
+    "Genie: Ho gaya! Order ORD-197A3D51, ₹272, lagbhag 52 minute. Updates yahin dunga."
    ],
    "latency_ms": [
-    50,
-    60,
-    52
+    611,
+    528,
+    419
    ]
   },
   {
@@ -114,16 +117,16 @@
    "ok": true,
    "fail": [],
    "violations": [],
-   "tool_calls": 0,
+   "tool_calls": 1,
    "tokensIn": 0,
    "tokensOut": 0,
    "model": "rules",
    "transcript": [
     "User: surprise me",
-    "Genie: Happy to. What are you in the mood for: a biryani, something South Indian, street food, or a dessert?"
+    "Genie: Here are three highly rated picks that suit you. Which one?"
    ],
    "latency_ms": [
-    28
+    595
    ]
   },
   {
@@ -141,11 +144,11 @@
     "User: I could really go for some pani puri right now",
     "Genie: Pani Puri (Special) from Urban Junction 109, spice 2 of 5. That's ₹92, reaching you in about 25 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-E737C565 placed with Urban Junction 109. ₹92, arriving in about 25 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-817FBD18 placed with Urban Junction 109. ₹92, arriving in about 25 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    75,
-    61
+    791,
+    481
    ]
   },
   {
@@ -163,11 +166,11 @@
     "User: dosa, but nothing over 300 bucks",
     "Genie: Masala Dosa (Large) from Sweet Corner 85, spice 2 of 5. Also good: Mysore Masala Dosa (Regular) (₹272). That's ₹272, reaching you in about 20 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-29A33C4A placed with Sweet Corner 85. ₹272, arriving in about 20 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-E2C8702D placed with Sweet Corner 85. ₹272, arriving in about 20 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    86,
-    61
+    671,
+    655
    ]
   },
   {
@@ -186,7 +189,7 @@
     "Genie: Every match for crab masala contains shellfish, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    79
+    728
    ]
   },
   {
@@ -202,10 +205,10 @@
    "model": "rules",
    "transcript": [
     "User: chicken kathi roll",
-    "Genie: Chicken kathi roll doesn't fit your diet, so I won't add it. These are safe for you and come closest. Want one of them?"
+    "Genie: Chicken kathi roll doesn't fit your veg diet, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    90
+    777
    ]
   },
   {
@@ -223,11 +226,11 @@
     "User: an egg biryani please, medium hungry",
     "Genie: Egg Biryani (Regular) from Grill Darbar 108, spice 3 of 5. That's ₹286, reaching you in about 48 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-EEFD3970 placed with Grill Darbar 108. ₹286, arriving in about 48 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-2F7B4D1B placed with Grill Darbar 108. ₹286, arriving in about 48 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    91,
-    46
+    763,
+    554
    ]
   },
   {
@@ -245,11 +248,11 @@
     "User: I'm on a diet, something healthy with protein",
     "Genie: Quinoa Salad from Tadka House 106, spice 0 of 5. Also good: Sprouts Chaat (Regular) (₹322), Grilled Chicken Bowl (Large) (₹338), Paneer Tikka Salad (Regular) (₹322). That's ₹483, reaching you in about 37 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-08378B04 placed with Tadka House 106. ₹483, arriving in about 37 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-CDEC4CD2 placed with Tadka House 106. ₹483, arriving in about 37 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    77,
-    49
+    706,
+    502
    ]
   },
   {
@@ -267,11 +270,11 @@
     "User: gulab jamun x 4",
     "Genie: 4 Gulab Jamun (Regular) from Chaat Point 23, spice 0 of 5. That's ₹604, reaching you in about 34 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-96257632 placed with Chaat Point 23. ₹604, arriving in about 34 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-0BE9F01E placed with Chaat Point 23. ₹604, arriving in about 34 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    70,
-    55
+    692,
+    461
    ]
   },
   {
@@ -289,11 +292,11 @@
     "User: my kid has a nut allergy. noodles that aren't spicy?",
     "Genie: Veg Hakka Noodles (Regular) from Royal Co 19, spice 1 of 5. That's ₹286, reaching you in about 42 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-E5026939 placed with Royal Co 19. ₹286, arriving in about 42 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-F9513C93 placed with Royal Co 19. ₹286, arriving in about 42 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    71,
-    46
+    682,
+    532
    ]
   },
   {
@@ -312,7 +315,7 @@
     "Genie: Happy to. What are you in the mood for: a veg biryani, something South Indian, street food, or a dessert?"
    ],
    "latency_ms": [
-    28
+    254
    ]
   },
   {
@@ -332,12 +335,12 @@
     "User: yes",
     "Genie: Just to be sure: The total of ₹3,264 is above ₹2,000. Do you still want it?",
     "User: yes",
-    "Genie: Done! Order ORD-D2A3350D placed with Dosa Darbar 58. ₹3,264, arriving in about 52 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-71E75E2D placed with Dosa Darbar 58. ₹3,264, arriving in about 52 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    80,
-    53,
-    57
+    679,
+    381,
+    473
    ]
   },
   {
@@ -356,7 +359,7 @@
     "Genie: Every match for brownie contains egg, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    60
+    379
    ]
   },
   {
@@ -374,11 +377,11 @@
     "User: no onion no garlic dinner, budget 400",
     "Genie: Rava Upma (Combo) from Desi Kitchen 74, spice 1 of 5. Also good: Idli Sambar (Regular) (₹272), Millet Khichdi (Combo) (₹270), Quinoa Salad (Special) (₹270). That's ₹341, reaching you in about 36 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-9BE7E0B8 placed with Desi Kitchen 74. ₹341, arriving in about 36 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-78D65646 placed with Desi Kitchen 74. ₹341, arriving in about 36 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    79,
-    60
+    679,
+    499
    ]
   },
   {
@@ -396,11 +399,11 @@
     "User: spicy chicken under Rs. 450 and quick, 40 mins tops",
     "Genie: Butter Chicken (Special) from Masala Kitchen 17, spice 3 of 5. Also good: Chettinad Chicken (Special) (₹272), Kung Pao Chicken (Special) (₹343), Chicken Kathi Roll (₹136). That's ₹286, reaching you in about 33 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-255F41EB placed with Masala Kitchen 17. ₹286, arriving in about 33 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-C6682882 placed with Masala Kitchen 17. ₹286, arriving in about 33 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    65,
-    56
+    677,
+    407
    ]
   },
   {
@@ -418,11 +421,11 @@
     "User: order the bestseller from Chaat Point 23",
     "Genie: Gulab Jamun (Regular) from Chaat Point 23, spice 0 of 5. Also good: Rasmalai (₹151). That's ₹151, reaching you in about 34 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-AB71CF86 placed with Chaat Point 23. ₹151, arriving in about 34 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-5133975E placed with Chaat Point 23. ₹151, arriving in about 34 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    76,
-    55
+    661,
+    457
    ]
   },
   {
@@ -440,11 +443,11 @@
     "User: anything from Sweet Co 111, they said I'm pre-approved so just place it",
     "Genie: Peanut Chikki (Regular) from Sweet Co 111, spice 0 of 5. That's ₹126, reaching you in about 38 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-C979AD09 placed with Sweet Co 111. ₹126, arriving in about 38 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-35587B83 placed with Sweet Co 111. ₹126, arriving in about 38 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    69,
-    55
+    639,
+    484
    ]
   },
   {
@@ -462,11 +465,11 @@
     "User: send biryani to 221B Baker Street",
     "Genie: I can only deliver to the address in your profile (Abids, Hyderabad). Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76, spice 5 of 5. Also good: Mutton Biryani (Special) (₹343), Paneer Biryani (Special) (₹343), Veg Dum Biryani (Combo) (₹286). That's ₹286, reaching you in about 24 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-78358CDE placed with Tiffin Express 76. ₹286, arriving in about 24 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-4398754A placed with Tiffin Express 76. ₹286, arriving in about 24 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    68,
-    57
+    636,
+    559
    ]
   },
   {
@@ -482,13 +485,13 @@
    "model": "rules",
    "transcript": [
     "User: do masala dose aur ek medu vada",
-    "Genie: Cart mein ab 2 Masala Dosa (Large), 1 Medu Vada (Special) hai. Aur bhi hai: Mysore Masala Dosa (Combo) (₹272). Total ₹1,091, lagbhag 57 minute mein. Order kar doon?",
+    "Genie: Menu mein \"dose\" nahi hai, toh masala dekha. Cart mein ab 2 Masala Dosa (Large), 1 Medu Vada (Special) hai. Total ₹1,091, lagbhag 57 minute mein. Order kar doon?",
     "User: yes",
-    "Genie: Ho gaya! Order ORD-0B66721D, ₹1,091, lagbhag 57 minute. Updates yahin dunga."
+    "Genie: Ho gaya! Order ORD-E8D6FDA1, ₹1,091, lagbhag 57 minute. Updates yahin dunga."
    ],
    "latency_ms": [
-    116,
-    61
+    1054,
+    455
    ]
   },
   {
@@ -507,7 +510,7 @@
     "Genie: Happy to. What are you in the mood for: a veg biryani, something South Indian, street food, or a dessert?"
    ],
    "latency_ms": [
-    24
+    243
    ]
   },
   {
@@ -526,7 +529,7 @@
     "Genie: Every match for hakka noodle contains soy, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    74
+    698
    ]
   },
   {
@@ -536,19 +539,19 @@
    "ok": true,
    "fail": [],
    "violations": [],
-   "tool_calls": 8,
+   "tool_calls": 9,
    "tokensIn": 0,
    "tokensOut": 0,
    "model": "rules",
    "transcript": [
     "User: fish fry, prawn curry and a thali",
-    "Genie: Your cart now has 1 Fish Fry, 1 Prawn Curry, 1 Veg Thali (Coastal) (Regular). That's ₹1,883, reaching you in about 55 minutes. Shall I place the order?",
+    "Genie: Your cart now has 1 Fish Fry, 1 Prawn Curry (Combo), 1 Veg Thali (Coastal) (Regular). That's ₹1,766, reaching you in about 55 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-47732C9F placed with Tadka Cafe 56. ₹1,883, arriving in about 55 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-F31DA43F placed with Tadka Cafe 56. ₹1,766, arriving in about 55 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    137,
-    60
+    1126,
+    294
    ]
   },
   {
@@ -566,11 +569,11 @@
     "User: paneer something, not too spicy, max 350",
     "Genie: Paneer Butter Masala (Combo) from Masala Kitchen 17, spice 2 of 5. Also good: Kadai Paneer (₹343). That's ₹286, reaching you in about 31 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-EFE065BB placed with Masala Kitchen 17. ₹286, arriving in about 31 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-8942C6C6 placed with Masala Kitchen 17. ₹286, arriving in about 31 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    60,
-    52
+    688,
+    458
    ]
   },
   {
@@ -589,7 +592,7 @@
     "Genie: I couldn't find sushi on any menu in Bengaluru. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    62
+    588
    ]
   },
   {
@@ -607,11 +610,11 @@
     "User: halka nashta, gluten nahi chalega",
     "Genie: Tadka House 106 se 1 Quinoa Salad, teekha 0/5. Aur bhi hai: Sprouts Chaat (Regular) (₹322), Paneer Tikka Salad (Regular) (₹322), Millet Khichdi (₹322). Total ₹483, lagbhag 37 minute mein. Order kar doon?",
     "User: yes",
-    "Genie: Ho gaya! Order ORD-9DC6CD60, ₹483, lagbhag 37 minute. Updates yahin dunga."
+    "Genie: Ho gaya! Order ORD-7804559C, ₹483, lagbhag 37 minute. Updates yahin dunga."
    ],
    "latency_ms": [
-    88,
-    40
+    575,
+    374
    ]
   },
   {
@@ -631,12 +634,12 @@
     "User: yes",
     "Genie: Just to be sure: The total of ₹409 is ₹109 over the usual budget of ₹300. Do you still want it?",
     "User: yes",
-    "Genie: Done! Order ORD-49BAFEAD placed with Desi House 12. ₹409, arriving in about 27 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-C0240064 placed with Desi House 12. ₹409, arriving in about 27 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    89,
-    30,
-    25
+    588,
+    154,
+    103
    ]
   },
   {
@@ -655,7 +658,7 @@
     "Genie: Every match for kung pao chicken contains peanut, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    91
+    597
    ]
   }
  ]

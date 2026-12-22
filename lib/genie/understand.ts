@@ -48,6 +48,10 @@ export interface Understood {
   pick: number | null;
   /** "What do you recommend?" hands the choice to Genie, so asking back would be the wrong answer. */
   delegates: boolean;
+  /** "Add it", "I'll take that": the dish Genie just described. */
+  takes: boolean;
+  /** "If they have it": not worth changing restaurant for. */
+  optional: boolean;
   /** "No, butter chicken": what follows replaces what was just added. */
   corrects: boolean;
   /** What a question is about. */
@@ -64,16 +68,21 @@ export type Action = "order" | "add" | "swap" | "remove" | "quantity" | "more" |
 const HINGLISH = new Set("kuch kuchh mujhe mujhko chahiye chaiye bhai yaar khana khaana karo kardo krdo hai nahi nahin mat aur andar jaldi teekha tikha teekhi accha acha achha mangwa mangwao mangao dena haan theek thik wala wali kya bina thoda zyada jyada meetha mithai halka khila khilao bhejo bhook lagi mera meri kahan kidhar sasta logon liye hata hatao badal wahi phir isko isse iska usko kitna kitne kitni hua kar kaunsa pehla dusra doosra rupaye tak kam ke".split(" "));
 
 const YES = new Set("yes yep yeah yup y ok okay sure confirm confirmed confirming go ahead place it the my this that order now please pls do haan han haa ji theek thik hai h kar kardo krdo karo mangwa mangwao bilkul perfect great sounds looks good fine done chalo lets let's correct right absolutely definitely".split(" "));
-const STRONG_YES = new Set("yes yep yeah yup y ok okay sure confirm confirmed haan han haa bilkul kardo krdo mangwa mangwao absolutely definitely ahead place".split(" "));
+const STRONG_YES = new Set("yes yep yeah yup y ok okay sure confirm confirmed haan han haa bilkul kardo krdo mangwa mangwao absolutely definitely ahead".split(" "));
 const SOFT_YES = new Set("perfect great good nice cool super superb awesome amazing lovely excellent wonderful sounds looks look seems tasty yummy delicious wow it this that i like love is one so very really badhiya mast sahi accha acha".split(" "));
 const NO = /^(no|nope|nah|nahi|nahin|don'?t|do not|stop|wait|not now|not yet|cancel|mat|ruko|hold on|forget (it|that)|never ?mind|nvm|leave it|rehne do|chh?odo)\b/;
+
+/** "Do" is Hindi for two as well as for "do it". "Order kar do" is a yes, "do kar do" is "make it two", and guessing wrong places an order. */
+const saysTwo = (line: string) => /\bdo\b/.test(line.replace(/\b(kar|please|pls|order|mangwa) do\b|\bdo (it|that|this)\b/g, " "));
 
 /** A message is a yes only when every word in it belongs to a yes. "Yes but make it two" is an edit. */
 export function readConsent(text: string): "yes" | "no" | null {
   if (/^\s*(👍|✅|🙏)+\s*$/u.test(text)) return "yes";
   const tokens = text.toLowerCase().replace(/[^\p{L}\p{N}'\s]/gu, " ").split(/\s+/).filter(Boolean);
-  if (tokens.length && tokens.length <= 8 && !text.includes("?") && tokens.every((t) => YES.has(t)) && (tokens.some((t) => STRONG_YES.has(t)) || /\bkar do\b/.test(tokens.join(" ")))) return "yes";
-  return NO.test(tokens.join(" ")) && tokens.length <= 6 ? "no" : null;
+  const line = tokens.join(" ");
+  if (!saysTwo(line) && tokens.length && tokens.length <= 8 && !text.includes("?") && tokens.every((t) => YES.has(t))
+    && (tokens.some((t) => STRONG_YES.has(t)) || /\bkar do\b|\b(please|pls) do$|^do it\b|\bplace (it|this|that|(the |my |this |that )?order)\b/.test(line))) return "yes";
+  return NO.test(line) && tokens.length <= 6 ? "no" : null;
 }
 
 const NEGATORS = new Set("no without avoid avoiding allergic allergy allergies intolerant intolerance sensitive exclude excluding except minus bina skip not hates hate".split(" "));
@@ -82,9 +91,14 @@ const ALLERGY_AFTER = new Set("free allergy allergic intolerant intolerance nahi
 const UNLABELLED = new Set("sesame mustard fish mushroom mushrooms coconut corn lupin celery".split(" "));
 const NOT_AN_ALLERGEN = new Set("severe serious bad strong known skin other seasonal few several two".split(" "));
 
+/** "I'm allergic to shellfish. Fish instead?" asks for fish. Only a clear request counts, because anything else after an allergy may be one more allergy. */
+const isWish = (part: string) => (/\binstead\b/.test(part) || /^\s*(?:(?:ok|okay|so|then|please|and|but|maybe) )*(?:get|give|order|bring|i want|i'd like|i'll have|can i (?:get|have)|how about|what about|let's have)\b/.test(part))
+  && !/allerg|intoleran|\b(no|not|without|avoid|too|also|as well|either|neither|nor|free|can'?t|cannot|don'?t)\b/.test(part);
+
 /** What the person can't have: dataset labels, plus anything they call an allergy even if no menu labels it. `said` holds their own words. */
 function readAvoid(text: string): { avoid: string[]; said: string[]; mentioned: string[] } {
-  const lower = text.toLowerCase().replace(/\b(?:no|without any|not any) (?:known )?(?:food )?allerg(?:y|ies)\b/g, " ");
+  const lower = text.toLowerCase().split(/(?<=[.?!;,])/).filter((part, i) => i === 0 || !isWish(part)).join("")
+    .replace(/\b(?:no|without any|not any) (?:known )?(?:food )?allerg(?:y|ies)\b/g, " ");
   const tokens = lower.replace(/[-_/&]/g, " ").replace(/,/g, " , ").split(/[^\p{L}\p{N},']+/u).filter(Boolean);
   const isAllergen = (t: string) => UNLABELLED.has(t) || normaliseAllergens([t]).some((a) => a === "peanut" || a !== t.replace(/s$/, "")) || ["dairy", "gluten", "soy", "egg", "eggs", "shellfish"].includes(t);
   const said: string[] = [];
@@ -104,6 +118,8 @@ function readAvoid(text: string): { avoid: string[]; said: string[]; mentioned: 
       if (negated || ALLERGY_AFTER.has(next[0] ?? "") || (next[0] === "se" && next[1] === "allergy") || (next[0] === "ke" && next[1] === "bina")) said.push(word);
     } else if (!CONNECTORS.has(t)) negated = false;
   });
+  const listed = /\badd (.+?) to (?:that|the|my) (?:avoid |allergy )?(?:list|allergies)\b/.exec(lower);
+  if (listed) said.push(...listed[1]!.split(/[^\p{L}]+/u).filter(isAllergen));
   if (strict && !said.length) said.push(...tokens.filter((t) => t !== "tree" && isAllergen(t))); // "does it have nuts? I'm allergic"
   // "Allergic to kiwi": no menu labels kiwi, which is exactly why it must not get lost.
   for (const m of lower.matchAll(/\b(?:allergic|allergy|intolerant|sensitive) to (?:the |all |any )?(\p{L}+)|\b(\p{L}+)[\s-](?:allergy|allergies|intolerant|intolerance)\b/gu)) {
@@ -190,14 +206,17 @@ export function understand(message: string): Understood {
   const superlative = has(/\b(cheapest|lowest price|least expensive|sabse (sast[ai]|saste|mehe?ng[ai])|most expensive|priciest|costliest|fastest|quickest|spiciest|hottest|mildest|best rated|(?:highest|top)[\s-]rated)\b/);
   const sort: SortBy | null = has(/\b(most expensive|priciest|costliest|sabse mehe?ng[ai])\b/) ? "price_high" : has(/\b(cheap|cheapest|lowest price|least expensive|affordable|sast[ai]|saste)\b/) ? "price_low"
     : has(/\b(fastest|quickest|asap|as soon as possible|hurry|jaldi)\b/) ? "eta" : has(/\b(spiciest|hottest|sabse teekh?[aie])\b/) ? "spice_high" : has(/\bmildest\b/) ? "spice_low" : null;
-  const compare = has(/\b(less (spicy|spice|hot)|milder|not (so|too|that|as|very) (spicy|hot)|kam (teekha|tikha|spicy)|(teekha|tikha|spicy) (kam|nahin?|mat)|too (spicy|hot))\b/) ? "milder"
+  const compare = has(/\b(less (spicy|spice|hot)|milder|not (so|too|that|as|very) (spicy|hot)|softer|gentler|less (?:heat|fiery)|kam (teekha|tikha|spicy)|(teekha|tikha|spicy) (kam|nahin?|mat)|too (spicy|hot))\b/) ? "milder"
     : has(/\b(spicier|more spicy|more (?:heat|spice)|hotter|zyada (teekha|tikha|spicy)|aur (teekha|tikha))\b/) ? "hotter"
     : !superlative && has(/\b(cheaper|less expensive|too (?:expensive|costly|pricey|much)|mehe?ng[ai]|sasta|saste)\b/) ? "cheaper"
     : has(/\b(faster|quicker|sooner|too (?:slow|long|late))\b/) ? "faster" : null;
-  const spice = asks || compare ? null : has(/\b(not spicy|(?:is|are|do|does)n'?t (?:be )?spicy|no spice|nothing (?:too |very |that )?(?:spicy|hot)|no chill?i(?:es)?|non[\s-]?spicy|mild|without spice)\b/) ? "mild" : has(/\b(spicy|fiery|teekha|tikha|teekhi|chatpata|masaledar)\b/) ? "hot" : null;
+  const spice = asks || compare ? null : has(/\b(not spicy|(?:is|are|do|does)n'?t (?:be )?spicy|no spice|nothing (?:too |very |that )?(?:spicy|hot)|no chill?i(?:es)?|bina (?:mirchi?|teekhe)|(?:can'?t|cannot|can not|doesn'?t|don'?t) (?:handle|take|stand|tolerate|do|eat|like) (?:much |any |too much |that much |very )?(?:spicy?|heat|chill?i(?:es)?|hot food|mirchi?)|non[\s-]?spicy|mild|without spice)\b/) ? "mild" : has(/\b(spicy|fiery|teekha|tikha|teekhi|chatpata|masaledar)\b/) ? "hot" : null;
   const size = has(/\b(large|bigger|big one|badi?a? wala)\b/) ? "Large" : has(/\b(regular|smaller|small one|chh?ota)\b/) ? "Regular" : has(/\bcombo\b/) ? "Combo" : null;
 
   if (diet === "jain") t = t.replace(/\b(?:no|without)?\s*(?:onions?|garlic)\b/g, " ");
+  // "Add two gulab jamuns if they have it, otherwise leave it": the last part is about failing, not about the cart.
+  take(/[\s,.;]*\b(?:otherwise|or else|if not|warna|nahi toh)\b.*$/);
+  const optional = take(/\bif (?:they|you|it'?s|the (?:restaurant|place)) (?:(?:also |even )?(?:have|has|sell|do|got|available|possible|there)|is available)(?: (?:it|them|that|those|any|some|one))?\b|\bif (?:available|possible|yes|so)\b|\bagar (?:ho|mile|mil jaye|hai)(?: toh?)?\b/) !== null;
   const restart = take(RESTART) !== null;
   const { exclude, rest } = readExclusions(t);
   t = rest;
@@ -226,14 +245,14 @@ export function understand(message: string): Understood {
 
   // How many: "make it two", "do kar do", "noodles do kar do", "actually 4".
   const count = (s: string | undefined) => (s === "do" ? 2 : toNumber(s));
-  const toQuantity = new RegExp(`\\b(?:make (?:it|that|them|this)|change (?:it )?to|quantity|only|just|x)\\s*(?:x\\s*)?(${NUM})\\b(?! (?:more|less))`).exec(line) ?? new RegExp(`\\b(${NUM}|do) kar (?:do|dijiye|dena)\\b`).exec(line);
+  const toQuantity = new RegExp(`\\b(?:make (?:it|that|them|this)|change (?:it )?to|quantity|only|just|x)\\s*(?:x\\s*)?(${NUM})\\b(?! (?:more|less))`).exec(line) ?? new RegExp(`\\b(${NUM}|do) kar (?:do|dijiye|dena)\\b`).exec(line) ?? new RegExp(`\\b(${NUM}) of (?:those|these|them|that|this|it)\\b`).exec(line);
   const itemQuantity = new RegExp(`^(?:make|change|set) (?:the |my )?(.+?) (?:to |x ?)?(${NUM})(?: please)?$`).exec(line) ?? new RegExp(`^(.+?) (${NUM}|do) kar (?:do|dijiye|dena)$`).exec(line);
   const item = itemQuantity ? nameOf(itemQuantity[1]) : null;
   if (item) { target = item; wants.length = 0; }
   const tokens = line.replace(new RegExp(`\\bnot (?:${NUM})\\b`, "g"), " ").split(/[^\p{L}\p{N}']+/u).filter(Boolean);
   const numbers = tokens.filter((w) => new RegExp(`^(?:${NUM})$`).test(w));
   const alone = numbers.length === 1 && tokens.every((w) => w === numbers[0] || AROUND_A_NUMBER.has(w)) && !/\b(?:the|this|that|which) one\b/.test(line) ? numbers[0] : undefined;
-  const quantity = item ? count(itemQuantity![2]) : count(toQuantity?.[1] ?? alone);
+  const quantity = item ? count(itemQuantity![2]) : count(toQuantity?.[1] ?? alone) ?? (saysTwo(line) && tokens.every((w) => YES.has(w) || /^plates?$/.test(w)) ? 2 : null);
 
   // One more or one less of something: "2 more idlis", "remove one dosa".
   const more = new RegExp(`\\b(${NUM}|do) (?:more|aur)\\b(?! (?:spicy|spice|time|minutes?))|\\b(?:another|ek aur|aur ek|same again)\\b`).exec(line);
@@ -265,7 +284,7 @@ export function understand(message: string): Understood {
   else if (has(/\binstead\b/) && wants.length > 0) action = "swap";
   else if (remove) action = "remove";
   else if (has(/\b(show|view|see|what'?s in|check)\b.*\bcart\b|^ (my )?cart $/)) action = "view_cart";
-  else if (has(/\b(usual|same as (last|before)|last order|reorder|order again|repeat|wahi|phir se)\b/)) action = "usual";
+  else if ((has(/\b(?:my|the) usual\b(?! (?:portion|size|amount|quantity|time|place))|^\s*usual\b/) && !(wants.length && quantity !== null)) || has(/\b(same as (last|before)|last order|reorder|order again|repeat|wahi|phir se)\b/)) action = "usual"; // the last order again
   else if (quantity !== null && !wants.length) action = "quantity";
   else if (has(/\b(add|also|along with|plus|as well|aur bhi|saath mein|saath me)\b/)) action = "add";
   else if (!craving && !superlative && has(/\b(menu|what (?:else )?(?:do|does) (?:you|they|this place) (?:have|sell|serve|offer)|what else (?:is|do|can)|what (?:can|could) (?:i|we) (?:get|order|eat|have)|what'?s (?:available|there))\b/) && isUnlimited()) action = "browse";
@@ -285,14 +304,16 @@ export function understand(message: string): Understood {
     spice, compare, sort, superlative, elsewhere, light: has(/\b(light|lite|halka)\b/), cuisine, restaurant, wants, unknown: spice && !asks ? unknown : null, size, quantity, delta, bare: tokens.length === 1 && alone !== undefined,
     people: headcount, consent: readConsent(text), action, target, pick, asks, asksAllergens: asks ? mentioned : [], cannot,
     approves: tokens.length > 0 && tokens.length <= 6 && !all.includes("?") && tokens.every((w) => SOFT_YES.has(w)) && tokens.some((w) => !/^(it|this|that|i|is|one|so|very|really|look|looks|seems|sounds)$/.test(w)),
-    delegates: has(/\b(surprise me|you (?:pick|choose|decide)|your (?:choice|pick|call)|(?:what|which|whats|what's)\b.{0,16}\b(?:recommend|suggest|good|best|popular|nice)|recommend|suggest|anything (?:is fine|works|goes|you like|will do)|whatever (?:you|is))\b/),
+    delegates: has(/\b(surprise me|you (?:pick|choose|decide)|your (?:choice|pick|call)|(?:what|which|whats|what's)\b.{0,16}\b(?:recommend|suggest|good|best|popular|nice)|recommend|suggest|anything (?:is fine|works|goes|you like|will do)|whatever (?:you|is)|(?:kuch|jo) bhi)\b/),
+    takes: /^(?:(?:ok|okay|yes|yeah|yep|sure|great|cool|good|nice|fine|haan|alright|then|please|so)[\s,.!]+)*(?:(?:add|get|order|bring|give me|get me|i'?ll (?:take|have|go with)|i want|let'?s (?:have|get|go with))\s+)(?:it|that|this|one|that one|this one)(?:\s+(?:please|then|too|to (?:my|the) (?:cart|order)))*[\s.!]*$/.test(message.toLowerCase().trim()),
+    optional,
     corrects: !avoid.length && has(/^\s*(?:nope|nah|nahin?|wait|sorry|oops|actually|no\s*[,.!-]|no (?:wait|i|that|not|the|sorry|actually|get|give)\b)|\bi (?:said|meant|wanted|asked for)\b|\bwrong\b/),
   };
 }
 
 /** "How long will it take?" is about time, "what's in it?" about the label. Null for "can I get a dosa?", which is an order. */
 function readQuestion(all: string): Understood["asks"] {
-  if (/\b(how (long|soon|much (more )?time)|when (will|does|can)|what time|\beta\b|kitni der|kab tak|kab aa\p{L}*)\b/u.test(all)) return "time";
+  if (/\b(how (long|soon|much (more )?time)|when (will|does|can)|what time|\beta\b|kitni der|kitna (?:time|samay|waqt)|kab tak|kab (?:aa|mil|pahunch|pohnch)\p{L}*)\b/u.test(all)) return "time";
   if (/\b(how much|what'?s the (total|price|cost|damage)|what (does|will|would) (it|this|that) cost|total kitna|kitna (hua|hoga)|kitne (ka|ke|paise))\b/.test(all)) return "price";
   if (/\b(is|are|will) (it|this|that|these|they|both) (be )?(ok|okay|safe|fine|allowed|suitable|all ?right|good) (for|to eat|with my)\b|\bcan (i|we|he|she) (eat|have) (it|this|that|these)\b(?! (has|have|is|are|can|gets|comes))/.test(all)) return "safe";
   if (/\b(which|what) (restaurant|place)\b.*\b(is|from|this|it)\b|\bwhere (is|are|does|do) (it|this|that|they|these|the food)\b.*\bfrom\b|\bis (it|this|that|this place|the place|the restaurant|that place) (any )?(good|nice|tasty|clean|ok|okay|rated|well rated)\b/.test(all)) return "place";
