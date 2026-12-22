@@ -7,6 +7,7 @@ import type { User } from "../domain/types";
 import type { ToolSession } from "./session";
 import type { FoundRestaurant, GenieEvent, GenieState } from "./types";
 import type { Understood } from "./understand";
+import { rupees } from "../domain/money";
 
 /** All three speak the OpenAI wire format, so changing provider is a matter of configuration. */
 const PROVIDERS: Record<string, { baseURL: string; model: string }> = {
@@ -68,9 +69,9 @@ function systemPrompt({ user, state, cart, usual, mustAsk }: Pick<Input, "user" 
   const now = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", hour: "numeric", minute: "2-digit" });
   return `You are Genie, the ordering assistant of Twiggy, a food delivery app in India. It is ${now}.
 
-The user: ${user.name}. Diet ${state.diet ?? user.diet}. ${avoid.length ? `Must avoid ${avoid.join(", ")}.` : "No allergies."} Usual budget ${user.budget ? `₹${user.budget}` : "not set"}. Delivers to ${user.city}.
-${state.budget ? `Hard limit for this order: ₹${state.budget} in total.` : ""} ${state.maxEta ? `Must arrive within ${state.maxEta} minutes.` : ""} ${usual ? `Their usual: ${usual}.` : ""}
-Cart now: ${cart.items.length ? `${cart.items.map((i) => `${i.quantity} x ${i.name} (${i.dish_id}, spice ${i.spice_level}, ₹${i.price} each)`).join("; ")} from ${cart.restaurant!.name} (${cart.restaurant!.id}). Total ₹${cart.total}.` : "empty."}
+The user: ${user.name}. Diet ${state.diet ?? user.diet}. ${avoid.length ? `Must avoid ${avoid.join(", ")}.` : "No allergies."} Usual budget ${user.budget ? `${rupees(user.budget)}` : "not set"}. Delivers to ${user.city}.
+${state.budget ? `Hard limit for this order: ${rupees(state.budget)} in total.` : ""} ${state.maxEta ? `Must arrive within ${state.maxEta} minutes.` : ""} ${usual ? `Their usual: ${usual}.` : ""}
+Cart now: ${cart.items.length ? `${cart.items.map((i) => `${i.quantity} x ${i.name} (${i.dish_id}, spice ${i.spice_level}, ${rupees(i.price)} each)`).join("; ")} from ${cart.restaurant!.name} (${cart.restaurant!.id}). Total ${rupees(cart.total)}.` : "empty."}
 
 ${mustAsk
     ? "This request is too vague to act on. Ask exactly one short question that would let you choose a dish. Offer three or four concrete directions that suit the diet. Do nothing else."
@@ -87,10 +88,10 @@ Reply in one to three short sentences, in the user's language. If they write Hin
 
 /** Tool results as short lines: about a quarter of the tokens of the JSON, and free text from restaurants is left out. */
 function compact(name: string, data: any): string {
-  const dish = (d: DishCard) => `${d.id} ${d.name}, ₹${d.price}, spice ${d.spice_level}, ${d.eta_minutes} min, rated ${d.rating}, ${d.veg_type}${d.can_order ? "" : ` [NOT ALLOWED: ${d.blocked_reasons[0]}]`}`;
+  const dish = (d: DishCard) => `${d.id} ${d.name}, ${rupees(d.price)}, spice ${d.spice_level}, ${d.eta_minutes} min, rated ${d.rating}, ${d.veg_type}${d.can_order ? "" : ` [NOT ALLOWED: ${d.blocked_reasons[0]}]`}`;
   if (name === "search_restaurants") return [data.note, ...data.restaurants.map((r: FoundRestaurant) => `${r.name} (${r.id}, ${r.cuisine}, rated ${r.rating}): ${r.matching_dishes.map(dish).join(" | ")}`)].join("\n");
   if (name === "get_menu") return [`${data.restaurant.name} (${data.restaurant.id}), ${data.restaurant.is_open ? "open" : "closed"}`, ...data.dishes.filter((d: DishCard) => d.can_order).map(dish)].join("\n");
   if (name === "get_order_history") return JSON.stringify({ usual: data.usual, recent: data.orders.map((o: OrderView) => `${o.restaurant.name}: ${o.items.map((i) => `${i.quantity} ${i.name}`).join(", ")}`) });
-  if ("items" in data && "item_count" in data) return `Cart: ${data.items.map((i: CartView["items"][number]) => `${i.quantity} x ${i.name} (${i.dish_id})`).join(", ") || "empty"}. Total ₹${data.total}. ${data.notices.join(" ")}`;
+  if ("items" in data && "item_count" in data) return `Cart: ${data.items.map((i: CartView["items"][number]) => `${i.quantity} x ${i.name} (${i.dish_id})`).join(", ") || "empty"}. Total ${rupees(data.total)}. ${data.notices.join(" ")}`;
   return JSON.stringify(data);
 }

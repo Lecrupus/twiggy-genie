@@ -7,6 +7,7 @@ import type { ToolSession } from "./session";
 import type { FoundRestaurant, GenieEvent, GenieState, Option } from "./types";
 import { isTooVague, type Understood, type Want } from "./understand";
 import { closestCuisine } from "./vocabulary";
+import { rupees } from "../domain/money";
 
 /**
  * Genie without a language model: a planner that maps an understood message to tool calls.
@@ -51,7 +52,7 @@ export async function runRules(input: Omit<Turn, "menus">): Promise<string> {
     case "view_cart": {
       const r = await tools.call<CartView>("view_cart");
       if (!r.data.items?.length) return say("Your cart is empty. What do you feel like eating?", "Cart khali hai. Kya khaoge?");
-      return say(`You have ${listItems(r.data)}, ₹${r.data.total} in total.`, `Cart mein ${listItems(r.data)} hai, total ₹${r.data.total}.`);
+      return say(`You have ${listItems(r.data)}, ${rupees(r.data.total)} in total.`, `Cart mein ${listItems(r.data)} hai, total ${rupees(r.data.total)}.`);
     }
     case "clear": {
       for (const item of cart.items) await tools.call("update_cart", { dish_id: item.dish_id, quantity: 0 });
@@ -72,7 +73,7 @@ export async function runRules(input: Omit<Turn, "menus">): Promise<string> {
     return r.ok ? added(r.data, say) : r.message;
   }
   const chosen = state.options[(u.pick ?? (u.consent === "yes" && state.options.length === 1 ? 1 : 0)) - 1]
-    ?? (u.wants.length === 1 && u.action === "order" ? state.options.find((o) => words(o.name).join(" ") === u.wants[0]!.query) : undefined);
+    ?? (u.wants.length === 1 && u.action === "order" ? state.options.find((o) => words(baseName(o.name)).join(" ") === u.wants[0]!.query) : undefined);
   if (chosen) return addOption(turn, chosen, u.quantity ?? u.people ?? chosen.quantity, say);
   if (u.consent === "yes" && state.options.length) {
     state.options = [...state.options]; // still open: keep them for the next reply
@@ -102,7 +103,7 @@ async function surprise(turn: Turn, say: Say): Promise<string> {
 function clarify({ user, state }: Turn, say: Say): string {
   state.asked = true;
   const veg = user.diet === "jain" ? "Jain" : user.diet === "veg" ? "veg" : "";
-  if (state.budget !== null) return say(`Under ₹${state.budget} works. Do you want something spicy, something light, or a dessert?`, `₹${state.budget} ke andar ho jayega. Teekha chahiye, halka, ya meetha?`);
+  if (state.budget !== null) return say(`Under ${rupees(state.budget)} works. Do you want something spicy, something light, or a dessert?`, `${rupees(state.budget)} ke andar ho jayega. Teekha chahiye, halka, ya meetha?`);
   return say(
     `Happy to. What are you in the mood for: a ${veg ? `${veg} ` : ""}biryani, something South Indian, street food, or a dessert?`,
     `Zaroor. Kya mood hai: ${veg ? `${veg} ` : ""}biryani, South Indian, street food, ya kuch meetha?`,
@@ -141,8 +142,8 @@ async function order(turn: Turn, say: Say): Promise<string> {
     state.replaceWith = { dish_id: best.dish_id, quantity };
     state.options = [];
     return note + say(
-      `${best.name} from ${best.restaurant} looks right (₹${best.price}, ${best.eta_minutes} min), but your cart has food from ${cart.restaurant.name}. Shall I replace the cart?`,
-      `${best.restaurant} ka ${best.name} sahi rahega (₹${best.price}, ${best.eta_minutes} min), par cart mein ${cart.restaurant.name} ka khana hai. Cart badal doon?`,
+      `${best.name} from ${best.restaurant} looks right (${rupees(best.price)}, ${best.eta_minutes} min), but your cart has food from ${cart.restaurant.name}. Shall I replace the cart?`,
+      `${best.restaurant} ka ${best.name} sahi rahega (${rupees(best.price)}, ${best.eta_minutes} min), par cart mein ${cart.restaurant.name} ka khana hai. Cart badal doon?`,
     );
   }
   return note + (await addAll(turn, best, quantity, rest, say));
@@ -195,7 +196,7 @@ async function addAll(turn: Turn, main: Option, quantity: number, rest: Want[], 
     const next = dish && (await tools.call<CartView>("add_to_cart", { dish_id: dish.dish_id, quantity: want.quantity ?? 1, diet: u.diet ?? undefined }));
     if (next && next.ok) r = next; else missing.push(want.query);
   }
-  const also = state.options.length ? say(` Also good: ${state.options.map((o) => `${o.name} (₹${o.price})`).join(", ")}.`, ` Aur bhi hai: ${state.options.map((o) => `${o.name} (₹${o.price})`).join(", ")}.`) : "";
+  const also = state.options.length ? say(` Also good: ${state.options.map((o) => `${o.name} (${rupees(o.price)})`).join(", ")}.`, ` Aur bhi hai: ${state.options.map((o) => `${o.name} (${rupees(o.price)})`).join(", ")}.`) : "";
   const gap = missing.length ? say(` ${main.restaurant} has no ${missing.join(" or ")} that suits you, so I left that out.`, ` ${main.restaurant} mein ${missing.join(" ya ")} nahi mila, toh chhod diya.`) : "";
   return added(r.data, say, main) + gap + also;
 }
@@ -226,7 +227,7 @@ function describe({ cart }: Turn, say: Say): string {
   return cart.items.map((i) => {
     const kind = { veg: say("vegetarian", "veg"), egg: say("contains egg", "egg wala"), nonveg: say("non-vegetarian", "non-veg") }[i.veg_type];
     const allergens = i.allergens.length ? say(`contains ${i.allergens.map(label).join(", ")}`, `ismein ${i.allergens.map(label).join(", ")} hai`) : say("none of the labelled allergens", "koi labelled allergen nahi");
-    return say(`${i.name}: spice ${i.spice_level} of 5, ${kind}, ${allergens}, ₹${i.price} each.`, `${i.name}: teekha ${i.spice_level}/5, ${kind}, ${allergens}, ₹${i.price}.`);
+    return say(`${i.name}: spice ${i.spice_level} of 5, ${kind}, ${allergens}, ${rupees(i.price)} each.`, `${i.name}: teekha ${i.spice_level}/5, ${kind}, ${allergens}, ${rupees(i.price)}.`);
   }).join(" ");
 }
 
@@ -248,7 +249,7 @@ async function nothingFits(turn: Turn, query: string, quantity: number, limits: 
     const anyPrice = { ...limits, query: query || undefined, cuisine: u.cuisine ?? undefined, max_price: undefined, max_eta_minutes: undefined };
     attempts = [anyPrice, { ...anyPrice, query: undefined, cuisine: undefined }];
     why = hidden.over_price
-      ? say(`Nothing safe for you fits ₹${state.budget} here.`, `₹${state.budget} mein aapke liye safe kuch nahi mila.`)
+      ? say(`Nothing safe for you fits ${rupees(state.budget!)} here.`, `${rupees(state.budget!)} mein aapke liye safe kuch nahi mila.`)
       : say(`Nothing can reach you in ${state.maxEta} minutes.`, `${state.maxEta} minute mein kuch nahi pahunch sakta.`);
   } else {
     // Closest first. For "egg fried rice" try "fried rice", then "rice", then "egg", then anything within the limits.
@@ -271,7 +272,7 @@ async function nothingFits(turn: Turn, query: string, quantity: number, limits: 
   for (const attempt of attempts) { await offer(attempt, cheapestFirst); if (state.options.length === 3) break; }
   if (!state.options.length && state.budget !== null) {
     await offer({ ...limits, max_price: undefined }, "price_low");
-    if (state.options.length) why += say(` Nothing else that suits you is under ₹${state.budget} either, so these cost a little more.`, ` ₹${state.budget} ke andar aur kuch bhi nahi hai, toh yeh thode mehenge hain.`);
+    if (state.options.length) why += say(` Nothing else that suits you is under ${rupees(state.budget)} either, so these cost a little more.`, ` ${rupees(state.budget)} ke andar aur kuch bhi nahi hai, toh yeh thode mehenge hain.`);
   }
   if (!state.options.length) return `${why} ${say("Want to try something else?", "Kuch aur try karein?")}`;
   return `${why} ${offerOptions(turn, say)}`;
@@ -375,7 +376,7 @@ async function swap(turn: Turn, say: Say): Promise<string> {
   const add = () => tools.call<CartView>("add_to_cart", { dish_id: next.id, quantity: line.quantity });
   if (state.budget !== null && cart.total + next.price * line.quantity > state.budget) { await drop(); await add(); }
   else { const r = await add(); if (!r.ok) return r.message; await drop(); }
-  return say(`Swapped ${line.name} (spice ${line.spice_level}) for ${next.name} (spice ${next.spice_level}, ₹${next.price}).`, `${line.name} (teekha ${line.spice_level}) ki jagah ${next.name} (teekha ${next.spice_level}, ₹${next.price}) daal diya.`);
+  return say(`Swapped ${line.name} (spice ${line.spice_level}) for ${next.name} (spice ${next.spice_level}, ${rupees(next.price)}).`, `${line.name} (teekha ${line.spice_level}) ki jagah ${next.name} (teekha ${next.spice_level}, ${rupees(next.price)}) daal diya.`);
 }
 
 const phase = (status: OrderView["status"]) => ({ PLACED: "placed, waiting for the restaurant", ACCEPTED: "accepted by the restaurant", PREPARING: "being cooked", OUT_FOR_DELIVERY: "on its way", DELIVERED: "delivered", CANCELLED: "cancelled" })[status];

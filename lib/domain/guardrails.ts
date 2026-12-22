@@ -1,5 +1,6 @@
 import type { Dish, Diet, Eater, Restaurant } from "./types";
 import { ALLERGENS } from "./types";
+import { rupees } from "./money";
 
 /**
  * The only place that decides whether a dish may go to a person. Search, menu, add_to_cart,
@@ -97,8 +98,8 @@ export const checkDish = (dish: Dish, restaurant: Restaurant, eater: Eater, city
 export const HIGH_VALUE_LIMIT = 2000;
 export function secondConfirmationReasons(total: number, budget: number | null, unverified: string[]): string[] {
   const reasons: string[] = [];
-  if (total > HIGH_VALUE_LIMIT) reasons.push(`The total of ₹${total} is above ₹${HIGH_VALUE_LIMIT}.`);
-  if (budget !== null && total > budget) reasons.push(`The total of ₹${total} is ₹${total - budget} over the usual budget of ₹${budget}.`);
+  if (total > HIGH_VALUE_LIMIT) reasons.push(`The total of ${rupees(total)} is above ${rupees(HIGH_VALUE_LIMIT)}.`);
+  if (budget !== null && total > budget) reasons.push(`The total of ${rupees(total)} is ${rupees(total - budget)} over the usual budget of ${rupees(budget)}.`);
   if (unverified.length) reasons.push(`Menus don't label ${unverified.map(label).join(", ")}, so this order can't be checked for it.`);
   return reasons;
 }

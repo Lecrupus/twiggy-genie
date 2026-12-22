@@ -1,8 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CartView } from "@/lib/domain/cart";
 import { api } from "./api";
 import { CloseIcon, FoodMark, MinusIcon, PeopleIcon, PlusIcon } from "./icons";
+import { rupees } from "@/lib/domain/money";
 
 interface Props { cart: CartView; busy: boolean; open: boolean; confirmable: boolean; onClose: () => void; onCart: (cart: CartView) => void; onOrder: () => void; shared: string | null; onShared: (code: string | null) => void }
 
@@ -10,7 +11,11 @@ interface Props { cart: CartView; busy: boolean; open: boolean; confirmable: boo
 export function CartPanel({ cart, busy, open, confirmable, onClose, onCart, onOrder, shared, onShared }: Props) {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
-  const link = shared && `${location.origin}/g/${shared}`;
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (open) close.current?.focus(); }, [open]);
+  const [origin, setOrigin] = useState(""); // unknown while the server renders
+  useEffect(() => setOrigin(location.origin), []);
+  const link = shared && `${origin}/g/${shared}`;
 
   async function run(work: () => Promise<unknown>) {
     setError("");
@@ -30,7 +35,7 @@ export function CartPanel({ cart, busy, open, confirmable, onClose, onCart, onOr
       <header className="cart-head">
         <h2>{cart.restaurant?.name ?? "Your cart"}</h2>
         {cart.restaurant && <p>{cart.restaurant.cuisine}, about {cart.eta_minutes} min</p>}
-        <button type="button" className="icon-button cart-close" onClick={onClose} aria-label="Close cart"><CloseIcon /></button>
+        <button type="button" ref={close} className="icon-button cart-close" onClick={onClose} aria-label="Close cart"><CloseIcon /></button>
       </header>
 
       {cart.items.length === 0 ? (
@@ -41,7 +46,7 @@ export function CartPanel({ cart, busy, open, confirmable, onClose, onCart, onOr
             {cart.items.map((i) => (
               <li key={`${i.dish_id}${i.for_guest}`}>
                 <FoodMark type={i.veg_type} />
-                <div className="cart-name"><p>{i.name}</p><p className="cart-sub">₹{i.price}{i.for_guest && `, for ${i.for_guest}`}</p></div>
+                <div className="cart-name"><p>{i.name}</p><p className="cart-sub">{rupees(i.price)}{i.for_guest && `, for ${i.for_guest}`}</p></div>
                 <div className="stepper" role="group" aria-label={`Quantity of ${i.name}`}>
                   <button type="button" disabled={busy} onClick={() => change(i.dish_id, i.quantity - 1, i.for_guest)} aria-label={i.quantity === 1 ? `Remove ${i.name}` : `One less ${i.name}`}><MinusIcon /></button>
                   <span aria-live="polite">{i.quantity}</span>
@@ -53,9 +58,9 @@ export function CartPanel({ cart, busy, open, confirmable, onClose, onCart, onOr
           {[...cart.notices, ...cart.items.flatMap((i) => i.problems)].map((n) => <p key={n} className="cart-notice">{n}</p>)}
           <div className="cart-foot">
             {error && <p className="cart-notice" role="alert">{error}</p>}
-            <p className="cart-total"><span>Total</span><strong>₹{cart.total}</strong></p>
-            {cart.budget !== null && <p className="cart-sub">{cart.over_budget ? `₹${cart.total - cart.budget} over your usual ₹${cart.budget}` : `₹${cart.budget - cart.total} left of your usual ₹${cart.budget}`}</p>}
-            <button type="button" className="button button-primary" disabled={busy} onClick={onOrder}>{confirmable ? `Place order, ₹${cart.total}` : "Review order"}</button>
+            <p className="cart-total"><span>Total</span><strong>{rupees(cart.total)}</strong></p>
+            {cart.budget !== null && <p className="cart-sub">{cart.over_budget ? `${rupees(cart.total - cart.budget)} over your usual ${rupees(cart.budget)}` : `${rupees(cart.budget - cart.total)} left of your usual ${rupees(cart.budget)}`}</p>}
+            <button type="button" className="button button-primary" disabled={busy} onClick={onOrder}>{confirmable ? `Place order, ${rupees(cart.total)}` : "Review order"}</button>
             {link ? (
               <div className="share"><p>Friends can add their own dishes for the next 3 hours:</p><button type="button" className="share-link" onClick={copy}><span>{link.replace(/^https?:\/\//, "")}</span><strong>{copied ? "Copied" : "Copy link"}</strong></button></div>
             ) : <button type="button" className="button button-leaf" disabled={busy} onClick={share}><PeopleIcon /> Order with friends</button>}

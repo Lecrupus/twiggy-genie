@@ -9,6 +9,7 @@ import { runRules } from "./rules";
 import { ToolSession } from "./session";
 import { newState, type EngineName, type GenieEvent, type GenieState, type Preview } from "./types";
 import { isTooVague, understand, type Understood } from "./understand";
+import { rupees } from "../domain/money";
 
 interface TurnInput {
   db: Db; user: User; token: string; message: string; mcpUrl: string; emit: (e: GenieEvent) => void;
@@ -47,8 +48,8 @@ export async function runTurn(input: TurnInput) {
     state.pending = { id: shown.confirmation_id, turn: state.turn };
     emit({ type: "preview", preview: shown, again: [] });
     speak(say(
-      ` That's ₹${shown.total}, reaching you in about ${shown.eta_minutes} minutes.${shown.over_budget ? ` It's over your usual ₹${shown.budget}.` : ""} Shall I place the order?`,
-      ` Total ₹${shown.total}, lagbhag ${shown.eta_minutes} minute mein.${shown.over_budget ? ` Aapke usual ₹${shown.budget} se zyada hai.` : ""} Order kar doon?`,
+      ` That's ${rupees(shown.total)}, reaching you in about ${shown.eta_minutes} minutes.${shown.over_budget ? ` It's over your usual ${rupees(shown.budget!)}.` : ""} Shall I place the order?`,
+      ` Total ${rupees(shown.total)}, lagbhag ${shown.eta_minutes} minute mein.${shown.over_budget ? ` Aapke usual ${rupees(shown.budget!)} se zyada hai.` : ""} Order kar doon?`,
     ));
   };
 
@@ -81,7 +82,7 @@ export async function runTurn(input: TurnInput) {
         Object.assign(state, { budget: null, maxEta: null, options: [], replaceWith: null });
         const tracked = await tools.call("track_order", { order_id: r.data.order_id });
         if (tracked.ok) emit({ type: "order", order: tracked.data });
-        speak(say(`Done! ${r.data.message} I'll post updates here.`, `Ho gaya! Order ${r.data.order_id}, ₹${r.data.total}, lagbhag ${r.data.eta_minutes} minute. Updates yahin dunga.`));
+        speak(say(`Done! ${r.data.message} I'll post updates here.`, `Ho gaya! Order ${r.data.order_id}, ${rupees(r.data.total)}, lagbhag ${r.data.eta_minutes} minute. Updates yahin dunga.`));
       }
     }
 
@@ -145,7 +146,7 @@ export async function runTurn(input: TurnInput) {
       const after = await cartNow();
       if (!after.items.length) return;
       if (state.budget !== null && after.total > state.budget)
-        return speak(say(` Your cart is ₹${after.total}, over the ₹${state.budget} you asked for. Shall I find something cheaper?`, ` Cart ₹${after.total} ka hai, aapke ₹${state.budget} se zyada. Kuch sasta dekhun?`));
+        return speak(say(` Your cart is ${rupees(after.total)}, over the ${rupees(state.budget)} you asked for. Shall I find something cheaper?`, ` Cart ${rupees(after.total)} ka hai, aapke ${rupees(state.budget)} se zyada. Kuch sasta dekhun?`));
       await askToConfirm(tools.preview);
     }
 

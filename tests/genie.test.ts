@@ -143,7 +143,7 @@ describe("safety", () => {
     const { preview } = await say("the first one");
     expect(preview!.items[0]!.quantity).toBe(10); expect(preview!.total).toBeGreaterThan(2000);
     const second = await say("yes");
-    expect(second.again!.join()).toMatch(/2000/); expect(await orders()).toBe(0);
+    expect(second.again!.join()).toMatch(/₹2,000/); expect(await orders()).toBe(0);
     expect((await say("yes")).order!.status).toBe("PLACED"); expect(await orders()).toBe(1);
   });
 

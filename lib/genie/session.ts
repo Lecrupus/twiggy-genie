@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CartView } from "../domain/cart";
 import type { GenieEvent, GenieState, Preview } from "./types";
+import { rupees } from "../domain/money";
 
 type Args = Record<string, unknown>;
 export interface ToolOutcome<T = any> { ok: boolean; data: T; code: string | null; message: string }
@@ -68,12 +69,13 @@ function summarise(name: string, { ok, data, message }: ToolOutcome): string {
   switch (name) {
     case "search_restaurants": {
       const dishes = data.restaurants.reduce((n: number, r: { match_count: number }) => n + r.match_count, 0);
+      if (!dishes) return data.note;
       return `${dishes} ${dishes === 1 ? "dish" : "dishes"} at ${data.restaurants.length} ${data.restaurants.length === 1 ? "restaurant" : "restaurants"}. ${data.note}`;
     }
     case "get_menu": return `${data.restaurant.name}: ${data.orderable_count} of ${data.dishes.length} dishes suit you.`;
-    case "add_to_cart": case "update_cart": case "view_cart": return data.item_count ? `${data.item_count} in cart, ₹${data.total}.` : "The cart is empty.";
-    case "preview_order": return `₹${data.total}, about ${data.eta_minutes} min. Confirmation issued, waiting for your yes.`;
-    case "place_order": return data.message;
+    case "add_to_cart": case "update_cart": case "view_cart": return data.item_count ? `${data.item_count} in cart, ${rupees(data.total)}.` : "The cart is empty.";
+    case "preview_order": return `${rupees(data.total)}, about ${data.eta_minutes} min. Confirmation issued, waiting for your yes.`;
+    case "place_order": return data.placed ? data.message : "Not ordered yet: this one needs a second yes.";
     case "track_order": case "cancel_order": return `${data.order_id}: ${data.status.replaceAll("_", " ").toLowerCase()}.`;
     case "get_order_history": return `${data.orders.length} past ${data.orders.length === 1 ? "order" : "orders"}.`;
     default: return "Done.";

@@ -4,6 +4,7 @@ import type { groupView } from "@/lib/domain/group";
 import { api } from "./api";
 import { FoodMark, Logo, MinusIcon, PlusIcon } from "./icons";
 import { ProfileFields, readProfile } from "./profile-fields";
+import { rupees } from "@/lib/domain/money";
 
 type View = Awaited<ReturnType<typeof groupView>>;
 
@@ -39,17 +40,19 @@ export function GroupOrder({ code, initial }: { code: string; initial: View }) {
     try { setView(await api<View>(`/api/group/${code}/items`, "PUT", { dish_id, quantity }, { "x-guest-token": token! })); setError(""); } catch (e) { setError((e as Error).message); }
   }
 
-  const { guest, host, restaurant, items, dishes } = view;
+  const { guest, restaurant, items, dishes } = view;
+  const host = view.host === "Guest" ? "your friend" : view.host; // the host may not have given a name
+  const Host = host.charAt(0).toUpperCase() + host.slice(1);
   const mine = (id: string) => items.find((i) => i.dish_id === id && i.for_guest === guest?.name)?.quantity ?? 0;
-  if (ended || !restaurant) return <main className="group"><Logo /><h1>This group order has ended</h1><p>{host} has ordered or closed the link.</p><a className="button button-primary" href="/">Order your own food</a></main>;
+  if (ended || !restaurant) return <main className="group"><Logo /><h1>This group order has ended</h1><p>{Host} has ordered or closed the link.</p><a className="button button-primary" href="/">Order your own food</a></main>;
 
   return (
     <main className="group">
       <Logo />
-      <h1>{host} is ordering from {restaurant.name}</h1>
+      <h1>{Host} is ordering from {restaurant.name}</h1>
       {!guest ? (
         <form onSubmit={join} className="group-join">
-          <p>Say who you are and what you can&rsquo;t eat, then add your dishes. {host} places the order and pays.</p>
+          <p>Say who you are and what you can&rsquo;t eat, then add your dishes. {Host} places the order and pays.</p>
           <label className="field">Your name<input name="name" required maxLength={24} autoComplete="given-name" /></label>
           <div className="guest-fields"><ProfileFields /></div>
           {error && <p className="form-error" role="alert">{error}</p>}
@@ -63,7 +66,7 @@ export function GroupOrder({ code, initial }: { code: string; initial: View }) {
             {dishes.map((d) => (
               <li key={d.id} className={d.can_order ? "" : "blocked"}>
                 <FoodMark type={d.veg_type} />
-                <div><p>{d.name}</p><p className="muted">{d.can_order ? `₹${d.price}, spice ${d.spice_level} of 5` : d.blocked_reasons[0]}</p></div>
+                <div><p>{d.name}</p><p className="muted">{d.can_order ? `${rupees(d.price)}, spice ${d.spice_level} of 5` : d.blocked_reasons[0]}</p></div>
                 {d.can_order && (mine(d.id) ? (
                   <div className="stepper" role="group" aria-label={`Quantity of ${d.name}`}><button type="button" onClick={() => set(d.id, mine(d.id) - 1)} aria-label={`One less ${d.name}`}><MinusIcon /></button><span>{mine(d.id)}</span><button type="button" onClick={() => set(d.id, mine(d.id) + 1)} aria-label={`One more ${d.name}`}><PlusIcon /></button></div>
                 ) : <button type="button" className="button button-quiet" onClick={() => set(d.id, 1)} aria-label={`Add ${d.name}`}>Add</button>)}
@@ -72,9 +75,9 @@ export function GroupOrder({ code, initial }: { code: string; initial: View }) {
           </ul>
         </>
       )}
-      <section className="group-items" aria-label="Group cart">
-        <h2>In the cart, ₹{view.total}</h2>
-        <ul className="lines">{items.map((i) => <li key={i.dish_id + i.for_guest}><FoodMark type={i.veg_type} /><span>{i.quantity} {i.name}<em> for {i.for_guest ?? host}</em></span><span className="num">₹{i.price * i.quantity}</span></li>)}</ul>
+      <section className={guest ? "group-items group-items-sticky" : "group-items"} aria-label="Group cart">
+        <h2>In the cart, {rupees(view.total)}</h2>
+        <ul className="lines">{items.map((i) => <li key={i.dish_id + i.for_guest}><FoodMark type={i.veg_type} /><span>{i.quantity} {i.name}<em> for {i.for_guest ?? host}</em></span><span className="num">{rupees(i.price * i.quantity)}</span></li>)}</ul>
       </section>
     </main>
   );

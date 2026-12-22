@@ -7,18 +7,19 @@ import { ProfileFields, readProfile } from "./profile-fields";
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); }, []);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { ref.current?.showModal(); heading.current?.focus(); }, []);
   return (
     <dialog ref={ref} className="dialog" onClose={onClose} onClick={(e) => e.target === ref.current && ref.current.close()} aria-label={title}>
       <div className="dialog-body">
-        <header><h2>{title}</h2><button type="button" className="icon-button" onClick={() => ref.current?.close()} aria-label="Close"><CloseIcon /></button></header>
+        <header><h2 ref={heading} tabIndex={-1}>{title}</h2><button type="button" className="icon-button" onClick={() => ref.current?.close()} aria-label="Close"><CloseIcon /></button></header>
         {children}
       </div>
     </dialog>
   );
 }
 
-export function ProfileDialog({ user, onClose, onSaved }: { user: User; onClose: () => void; onSaved: (user: User) => void }) {
+export function ProfileDialog({ user, onClose, onSaved, onLogOut }: { user: User; onClose: () => void; onSaved: (user: User) => void; onLogOut: () => void }) {
   const [error, setError] = useState("");
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -35,7 +36,10 @@ export function ProfileDialog({ user, onClose, onSaved }: { user: User; onClose:
         </div>
         <ProfileFields user={user} />
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="button button-primary">Save profile</button>
+        <div className="dialog-actions">
+          <button className="button button-primary">Save profile</button>
+          <button type="button" className="button button-quiet" onClick={onLogOut}>Log out</button>
+        </div>
       </form>
     </Dialog>
   );

@@ -5,6 +5,7 @@ import { eaterFor, getDish, getRestaurant } from "./catalog";
 import { checkDish, checkEater, dishAllergens, label, normaliseAllergens, unverifiable, type Block } from "./guardrails";
 import { distanceKm, travelMinutes } from "./places";
 import type { Diet, Dish, Eater, Restaurant, User } from "./types";
+import { rupees } from "./money";
 
 interface CartRow { user_id: string; restaurant_id: string | null; avoid_allergens: string[]; max_total: number | null; share_code: string | null; share_expires_at: Date | null }
 type ItemRow = Dish & { quantity: number; guest_id: string | null; guest_name: string | null; guest_diet: Diet | null; guest_allergens: string[] | null };
@@ -97,7 +98,7 @@ export async function addToCart(sql: Sql, user: User, input: AddInput, guest?: {
   const cap = input.max_total ?? current.maxTotal;
   const newTotal = current.view.total + dish.price * quantity;
   if (cap !== null && newTotal > cap)
-    throw new TwiggyError("OVER_LIMIT", `That would make the total ₹${newTotal}, above the ₹${cap} limit for this order. Nothing was added.`, "Offer something cheaper, or ask the user whether to raise the limit.");
+    throw new TwiggyError("OVER_LIMIT", `That would make the total ${rupees(newTotal)}, above the ${rupees(cap)} limit for this order. Nothing was added.`, "Offer something cheaper, or ask the user whether to raise the limit.");
 
   await sql.query("UPDATE carts SET restaurant_id = $2, avoid_allergens = $3, max_total = $4 WHERE user_id = $1", [
     user.id, restaurant.id, normaliseAllergens([...(current.view.items.length ? row.avoid_allergens : []), ...(input.avoid_allergens ?? [])]), cap,
@@ -128,7 +129,7 @@ export async function setQuantity(sql: Sql, user: User, dishId: string, quantity
     const price = before.view.items.find((i) => i.dish_id === id)!.price;
     const newTotal = before.view.total + (quantity - line.quantity) * price;
     if (before.maxTotal !== null && quantity > line.quantity && newTotal > before.maxTotal)
-      throw new TwiggyError("OVER_LIMIT", `That would make the total ₹${newTotal}, above the ₹${before.maxTotal} limit for this order. Nothing was changed.`, "Ask the user whether to raise the limit or pick something cheaper.");
+      throw new TwiggyError("OVER_LIMIT", `That would make the total ${rupees(newTotal)}, above the ${rupees(before.maxTotal)} limit for this order. Nothing was changed.`, "Ask the user whether to raise the limit or pick something cheaper.");
     await sql.query("UPDATE cart_items SET quantity = $4 WHERE user_id = $1 AND dish_id = $2 AND guest_id IS NOT DISTINCT FROM $3::uuid", [...params, quantity]);
   }
   const after = await readCart(sql, user);

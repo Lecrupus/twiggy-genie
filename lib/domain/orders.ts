@@ -5,6 +5,7 @@ import { cartHash, clearCart, lockCart, readCart, type Cart } from "./cart";
 import { secondConfirmationReasons } from "./guardrails";
 import { isCancellable, schedule, statusAt, timeline, type Timed } from "./lifecycle";
 import type { User } from "./types";
+import { rupees } from "./money";
 
 const TTL_MINUTES = 10;
 
@@ -15,7 +16,7 @@ function assertOrderable(cart: Cart) {
   const [block] = cart.blocks;
   if (block) throw new TwiggyError(block.code, block.message, "Remove that item with update_cart, then preview again.");
   if (cart.maxTotal !== null && cart.view.total > cart.maxTotal)
-    throw new TwiggyError("OVER_LIMIT", `The total of ₹${cart.view.total} is above the ₹${cart.maxTotal} limit for this order.`, "Remove something first.");
+    throw new TwiggyError("OVER_LIMIT", `The total of ${rupees(cart.view.total)} is above the ${rupees(cart.maxTotal)} limit for this order.`, "Remove something first.");
 }
 
 async function issueConfirmation(sql: Sql, user: User, cart: Cart, step: 1 | 2) {
@@ -82,7 +83,7 @@ export async function placeOrder(sql: Sql, user: User, confirmationId: string) {
   return {
     placed: true, order_id: id, status: "PLACED" as const, total: cart.view.total, eta_minutes: cart.view.eta_minutes,
     second_confirmation_id: null, second_confirmation_reasons: [],
-    message: `Order ${id} placed with ${cart.restaurantRow!.name}. ₹${cart.view.total}, arriving in about ${cart.view.eta_minutes} minutes.`,
+    message: `Order ${id} placed with ${cart.restaurantRow!.name}. ${rupees(cart.view.total)}, arriving in about ${cart.view.eta_minutes} minutes.`,
   };
 }
 

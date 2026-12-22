@@ -18,9 +18,17 @@ export const callerToken = async (request: Request) => bearer(request) ?? (await
 
 export const clientIp = (request: Request) => request.headers.get("x-forwarded-for")?.split(",")[0]!.trim() ?? "local";
 
+/** The entry form also works as a plain HTML form, before the page's script has loaded or without it. */
+const isForm = (request: Request) => /form-(urlencoded|data)/.test(request.headers.get("content-type") ?? "");
+function fromForm(form: FormData) {
+  const other = String(form.get("other_allergens") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const fields = Object.fromEntries([...form].filter(([, v]) => typeof v === "string" && v.trim() !== ""));
+  return { ...fields, allergens: [...form.getAll("allergens").map(String), ...other], budget: fields.budget ? Number(fields.budget) : null };
+}
+
 export async function readJson<T extends z.ZodType>(request: Request, schema: T): Promise<z.infer<T>> {
   let body: unknown;
-  try { body = await request.json(); } catch { throw new TwiggyError("INVALID_INPUT", "Send a JSON body."); }
+  try { body = isForm(request) ? fromForm(await request.formData()) : await request.json(); } catch { throw new TwiggyError("INVALID_INPUT", "Send a JSON body."); }
   const parsed = schema.safeParse(body);
   if (parsed.success) return parsed.data;
   const issue = parsed.error.issues[0]!;
@@ -31,7 +39,7 @@ export async function readJson<T extends z.ZodType>(request: Request, schema: T)
 function assertSameOrigin(request: Request) {
   if (request.method === "GET" || bearer(request)) return;
   const origin = request.headers.get("origin");
-  if (origin && new URL(origin).host !== request.headers.get("host")) throw new TwiggyError("UNAUTHENTICATED", "Cross-site request refused.");
+  if (origin && (!URL.canParse(origin) || new URL(origin).host !== request.headers.get("host"))) throw new TwiggyError("UNAUTHENTICATED", "Cross-site request refused.");
 }
 
 type Params = Record<string, string>;
@@ -44,7 +52,8 @@ export function route(handler: (ctx: Context) => Promise<unknown>) {
   return async (request: Request, { params }: { params: Promise<Params> }) => {
     try {
       assertSameOrigin(request);
-      return toResponse(await handler({ request, db: await getDb(), params: await params }));
+      const result = await handler({ request, db: await getDb(), params: await params });
+      return isForm(request) ? new Response(null, { status: 303, headers: { Location: "/" } }) : toResponse(result);
     } catch (error) {
       if (error instanceof TwiggyError) return Response.json(error, { status: error.status });
       console.error(error);

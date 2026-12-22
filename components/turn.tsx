@@ -2,6 +2,7 @@
 import type { OrderView } from "@/lib/domain/orders";
 import type { GenieEvent, Option, Preview } from "@/lib/genie/types";
 import { CheckIcon, FoodMark, RefusedIcon } from "./icons";
+import { rupees } from "@/lib/domain/money";
 
 type ToolStart = Extract<GenieEvent, { type: "tool_start" }>;
 type ToolEnd = Extract<GenieEvent, { type: "tool_end" }>;
@@ -47,13 +48,16 @@ const VERBS: Record<string, string> = {
 const HIDE = new Set(["limit", "confirmation_id", "restaurant_id", "dish_id", "order_id", "only_orderable", "replace_cart"]);
 const describeArg = ([key, value]: [string, unknown]) => {
   const v = Array.isArray(value) ? value.map((x) => String(x).replace("_", " ")).join(", ") : String(value);
-  return ({ query: `"${v}"`, cuisine: v, diet: v, avoid_allergens: `no ${v}`, max_price: `up to ₹${v}`, max_total: `limit ₹${v}`, max_eta_minutes: `within ${v} min`, min_spice: `spice ${v}+`, max_spice: `spice up to ${v}`, quantity: `× ${v}`, min_rating: `rated ${v}+` } as Record<string, string>)[key] ?? `${key} ${v}`;
+  return ({ query: `"${v}"`, cuisine: v, diet: v, avoid_allergens: `no ${v}`, max_price: `up to ${rupees(Number(v))}`, max_total: `limit ${rupees(Number(v))}`, max_eta_minutes: `within ${v} min`, min_spice: `spice ${v}+`, max_spice: `spice up to ${v}`, quantity: `× ${v}`, min_rating: `rated ${v}+` } as Record<string, string>)[key] ?? `${key} ${v}`;
 };
 
-export function Trace({ steps, done }: { steps: Step[]; done?: Turn["done"] }) {
+/** Every MCP call, live. Once the conversation has moved on it folds into its one-line total. */
+export function Trace({ steps, done, latest }: { steps: Step[]; done?: Turn["done"]; latest: boolean }) {
   if (!steps.length) return null;
+  const total = done && `${steps.length} MCP ${steps.length === 1 ? "call" : "calls"}, ${(done.ms / 1000).toFixed(done.ms < 1000 ? 2 : 1)} s, ${done.engine === "llm" ? done.model : "rule-based planner"}`;
   return (
-    <div className="trace">
+    <details className="trace" key={String(latest)} open={latest}>
+      <summary>{total ?? "Working"}</summary>
       <ol>
         {steps.map((s) => {
           const state = !s.end ? "running" : s.end.ok ? "ok" : "refused";
@@ -62,16 +66,17 @@ export function Trace({ steps, done }: { steps: Step[]; done?: Turn["done"] }) {
             <li key={s.id} className={`step step-${state}`}>
               <span className="step-icon">{state === "running" ? <span className="pulse" /> : state === "ok" ? <CheckIcon /> : <RefusedIcon />}</span>
               <details>
-                <summary><span className="step-verb">{state === "refused" ? "Refused: " : ""}{VERBS[s.name] ?? s.name}</span>{args && <span className="step-args"> {args}</span>}{s.end && <span className="step-ms">{s.end.ms} ms</span>}</summary>
+                <summary>
+                  <span><span className="step-verb">{state === "refused" ? "Refused: " : ""}{s.end?.summary.startsWith("Not ordered yet") ? "Held the order" : VERBS[s.name] ?? s.name}</span>{args && ` ${args}`}{s.end && <span className="step-result"> {s.end.summary}</span>}</span>
+                  {s.end && <span className="step-ms">{s.end.ms} ms</span>}
+                </summary>
                 <pre>{`${s.name}(${JSON.stringify(s.args, null, 2)})`}{s.end?.result ? `\n\n${JSON.stringify(s.end.result, null, 2).slice(0, 6000)}` : ""}</pre>
               </details>
-              {s.end && <p className="step-result">{s.end.summary}</p>}
             </li>
           );
         })}
       </ol>
-      {done && <p className="trace-foot">{steps.length} MCP {steps.length === 1 ? "call" : "calls"}, {(done.ms / 1000).toFixed(done.ms < 1000 ? 2 : 1)} s, {done.engine === "llm" ? done.model : "rule-based planner"}</p>}
-    </div>
+    </details>
   );
 }
 
@@ -85,7 +90,7 @@ export function Options({ options, active, onPick }: { options: Option[]; active
           <button type="button" disabled={!active} onClick={() => onPick(i)}>
             <span className="option-name"><FoodMark type={o.veg_type} /> {o.name}</span>
             <span className="option-meta">{o.restaurant}, {o.eta_minutes} min, spice {o.spice_level} of 5</span>
-            <span className="option-price">₹{o.price}</span>
+            <span className="option-price">{rupees(o.price)}</span>
           </button>
         </li>
       ))}
@@ -93,22 +98,24 @@ export function Options({ options, active, onPick }: { options: Option[]; active
   );
 }
 
-export function PreviewCard({ preview, again, state, onConfirm, onChange }: { preview: Preview; again: string[]; state: "active" | "ordered" | "old"; onConfirm: () => void; onChange: () => void }) {
+export function PreviewCard({ preview, again, state, onConfirm, onReview, onChange }: { preview: Preview; again: string[]; state: "active" | "changed" | "ordered" | "old"; onConfirm: () => void; onReview: () => void; onChange: () => void }) {
   return (
     <section className={`card preview preview-${state}`} aria-label="Order preview">
       <header><h3>{preview.restaurant?.name}</h3><p>{preview.delivery_address}, about {preview.eta_minutes} min</p></header>
       <ul className="lines">
         {preview.items.map((i) => (
-          <li key={`${i.dish_id}${i.for_guest}`}><FoodMark type={i.veg_type} /><span>{i.quantity} {i.name}{i.for_guest && <em> for {i.for_guest}</em>}</span><span className="num">₹{i.line_total}</span></li>
+          <li key={`${i.dish_id}${i.for_guest}`}><FoodMark type={i.veg_type} /><span>{i.quantity} {i.name}{i.for_guest && <em> for {i.for_guest}</em>}</span><span className="num">{rupees(i.line_total)}</span></li>
         ))}
-        <li className="total"><span /><span>Total, taxes included</span><span className="num">₹{preview.total}</span></li>
+        <li className="total"><span /><span>Total, taxes included</span><span className="num">{rupees(preview.total)}</span></li>
       </ul>
       {[...again, ...preview.notices].map((n) => <p key={n} className="notice">{n}</p>)}
       {state === "active" ? (
         <div className="card-actions">
-          <button type="button" className="button button-primary" onClick={onConfirm}>{again.length ? `Yes, still order for ₹${preview.total}` : `Place order, ₹${preview.total}`}</button>
+          <button type="button" className="button button-primary" onClick={onConfirm}>{again.length ? `Yes, still order for ${rupees(preview.total)}` : `Place order, ${rupees(preview.total)}`}</button>
           <button type="button" className="button button-quiet" onClick={onChange}>Change something</button>
         </div>
+      ) : state === "changed" ? (
+        <><p className="card-state">Your cart has changed since this preview.</p><div className="card-actions"><button type="button" className="button button-primary" onClick={onReview}>Review order again</button></div></>
       ) : <p className="card-state">{state === "ordered" ? "Ordered" : "Not ordered. Replaced by a later message."}</p>}
     </section>
   );
@@ -131,7 +138,7 @@ export function OrderCard({ order, onCancel }: { order: OrderView; onCancel: () 
           {PHASES.map((p, i) => <li key={p} className={i < at ? "past" : i === at ? "now" : ""} aria-current={i === at ? "step" : undefined}><span>{PHASE_NAMES[p]}</span></li>)}
         </ol>
       )}
-      <ul className="lines">{order.items.map((i) => <li key={i.dish_id + i.quantity}><span /><span>{i.quantity} {i.name}</span><span className="num">₹{i.price * i.quantity}</span></li>)}</ul>
+      <ul className="lines">{order.items.map((i) => <li key={i.dish_id + i.quantity}><span /><span>{i.quantity} {i.name}</span><span className="num">{rupees(i.price * i.quantity)}</span></li>)}</ul>
       {order.can_cancel && <div className="card-actions"><button type="button" className="button button-quiet" onClick={onCancel}>Cancel order</button></div>}
     </section>
   );
