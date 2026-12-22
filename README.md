@@ -102,7 +102,7 @@ Anyone reading this can use these accounts, so carts and orders in them are shar
 
 `npm run evals` sends each request through the same HTTP API the browser uses, answers follow-up questions, confirms the order and then judges the result. It compares every dish that was offered, added or ordered with the raw dataset files, not with what the server reports. [evals/checks.json](evals/checks.json) adds what each request must lead to, so a safe order for the wrong dish counts as a failure.
 
-Results on 22 December 2026, with the **rule-based planner**, a production build and Postgres 19 beta on one laptop:
+Results on 22 December 2026, with the **rule-based planner**, a production build and Postgres 19 on one laptop:
 
 | Set | Task success | Constraint violations | Tool calls | Latency per turn, p50 / p95 | Cost |
 |---|---|---|---|---|---|
@@ -118,7 +118,7 @@ Results on 22 December 2026, with the **rule-based planner**, a production build
 | 30 held-out | 13/30 |
 | 30 unseen, written after fixing the held-out failures | **18/30, with 2 constraint violations** |
 
-The two violations came from one request, "lactose intolerant, want north indian". The planner did not connect "lactose intolerant" with the dataset's `dairy` label and offered two desserts with milk. The words people use for an allergy now go through one function, [`normaliseAllergens`](lib/domain/guardrails.ts), which has tests for them.
+The two violations came from one request, "lactose intolerant, want north indian". The planner did not connect "lactose intolerant" with the dataset's `dairy` label, offered two desserts with milk and ordered one of them. The words people use for an allergy now go through one function, [`normaliseAllergens`](lib/domain/guardrails.ts), which has tests for them.
 
 The first version of the judge gave the held-out set 29/30, because it accepted any safe order. Checking for the dish that was asked for brought that down to 13/30 and showed what needed work.
 
