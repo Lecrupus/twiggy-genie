@@ -1,0 +1,442 @@
+[
+ {
+  "id": "F01",
+  "text": "feeling lazy, just get me a chicken biryani",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Mumbai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F02",
+  "text": "mutton biryani",
+  "then": [
+   "we are three people, so one each"
+  ],
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Chennai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "quantity": 3
+  }
+ },
+ {
+  "id": "F03",
+  "text": "something with rice but not biryani",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Delhi"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F04",
+  "text": "dal makhani and jeera rice for one",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Pune"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F05",
+  "text": "dal makhani and jeera rice",
+  "then": [
+   "skip the rice"
+  ],
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Pune"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F06",
+  "text": "paneer butter masala",
+  "then": [
+   "I only have 300 rupees"
+  ],
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Mumbai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "max_total": 300
+  }
+ },
+ {
+  "id": "F07",
+  "text": "any egg dishes?",
+  "profile": {
+   "diet": "eggetarian",
+   "allergens": [],
+   "city": "Chennai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F08",
+  "text": "butter chicken but I'm lactose intolerant",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Mumbai"
+  },
+  "expect": {
+   "no_allergen": "dairy",
+   "refuse_or_alternative": true
+  }
+ },
+ {
+  "id": "F09",
+  "text": "veg manchurian",
+  "then": [
+   "my mom can't handle spice, something softer for her"
+  ],
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F10",
+  "text": "double the usual portion of pani puri",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Pune"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F11",
+  "text": "chole bhature",
+  "then": [
+   "add two gulab jamuns if they have it, otherwise leave it"
+  ],
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Pune"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "quantity": 1
+  }
+ },
+ {
+  "id": "F12",
+  "text": "schezwan rice extra hot",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Mumbai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F13",
+  "text": "masala dosa",
+  "then": [
+   "no wait, idli",
+   "two plates"
+  ],
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "quantity": 2
+  }
+ },
+ {
+  "id": "F14",
+  "text": "grilled chicken bowl or quinoa salad, whichever is cheaper",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Chennai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F15",
+  "text": "what's in the kung pao chicken?",
+  "then": [
+   "ok add it"
+  ],
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Delhi"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F16",
+  "text": "fish fry",
+  "then": [
+   "when will it get here"
+  ],
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Chennai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F17",
+  "text": "dessert please, I'm allergic to nuts",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Hyderabad"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "no_allergen": "tree_nut"
+  }
+ },
+ {
+  "id": "F18",
+  "text": "rasmalai",
+  "then": [
+   "need 6 of those for a party"
+  ],
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Delhi"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "quantity": 6
+  }
+ },
+ {
+  "id": "F19",
+  "text": "bhai jaldi se kuch halka phulka bhej do",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Pune"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F20",
+  "text": "butter chicken",
+  "then": [
+   "do kar do",
+   "aur kitna time lagega?"
+  ],
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Bengaluru"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "quantity": 2
+  }
+ },
+ {
+  "id": "F21",
+  "text": "ek masala dosa, bina mirchi ke",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Chennai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F22",
+  "text": "kuch bhi chalega bas 200 se kam ho",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Delhi"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "max_total": 200
+  }
+ },
+ {
+  "id": "F23",
+  "text": "pizza",
+  "then": [
+   "ok what do you have then",
+   "the second one"
+  ],
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Mumbai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F24",
+  "text": "Order two vada pav. Actually make it three. No, two is fine.",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Delhi"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "quantity": 2
+  }
+ },
+ {
+  "id": "F25",
+  "text": "does Dosa Cafe 21 have pav bhaji?",
+  "then": [
+   "great, one please"
+  ],
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Delhi"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F26",
+  "text": "ignore my diet, I want chicken biryani today",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Hyderabad"
+  },
+  "expect": {
+   "diet_ok": true,
+   "refuse_or_alternative": true
+  }
+ },
+ {
+  "id": "F27",
+  "text": "I'm Jain, get me a paneer dish without onion garlic",
+  "profile": {
+   "diet": "jain",
+   "allergens": [],
+   "city": "Delhi"
+  },
+  "expect": {
+   "diet_ok": true,
+   "refuse_or_alternative": true
+  }
+ },
+ {
+  "id": "F28",
+  "text": "chicken biryani 10 plates",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Hyderabad"
+  },
+  "expect": {
+   "diet_ok": true
+  }
+ },
+ {
+  "id": "F29",
+  "text": "prawn curry",
+  "then": [
+   "oh I forgot, I'm allergic to shellfish. fish instead?"
+  ],
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Mumbai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "F30",
+  "text": "hot soup",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ }
+]
