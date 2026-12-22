@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import intents from "@/data/intents.json";
+import { isTooVague, readConsent, understand } from "@/lib/genie/understand";
+
+describe("limits", () => {
+  it("reads the brief's own example", () => {
+    expect(understand("order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian")).toMatchObject({
+      budget: 300, maxEta: 30, avoid: ["peanut"], diet: "veg", dietIsPersonal: true, spice: "hot", wants: [], action: "order",
+    });
+  });
+  it.each([
+    ["under 30 minutes", { budget: null, maxEta: 30 }], ["dinner within 400 rupees", { budget: 400, maxEta: null }],
+    ["300 ke andar kuch teekha", { budget: 300, spice: "hot", hinglish: true }], ["₹250 max, half an hour", { budget: 250, maxEta: 30 }],
+  ])("%s", (text, expected) => expect(understand(text)).toMatchObject(expected));
+  it.each([
+    ["I am allergic to soy", ["soy"]], ["gluten free please", ["gluten"]], ["no nuts, dairy or eggs", ["peanut", "tree_nut", "dairy", "egg"]],
+    ["a dinner without dairy", ["dairy"]], ["bina doodh ke", ["dairy"]], ["I love peanuts", []], ["paneer biryani", []], ["no tree nuts", ["tree_nut"]],
+    ["peanut allergy, want noodles", ["peanut"]], ["egg fried rice", []], ["no sesame", ["sesame"]], ["I'm vegan", ["dairy", "egg"]],
+  ])("%s avoids %j", (text, avoid) => expect(understand(text).avoid.sort()).toEqual([...avoid].sort()));
+});
+
+describe("wants and edits", () => {
+  it.each([
+    ["order 10 paneer biryanis for the office", [{ query: "paneer biryani", quantity: 10 }]], ["egg fried rice please", [{ query: "egg fried rice", quantity: null }]],
+    ["a masala dosa and two idli sambar", [{ query: "masala dosa", quantity: null }, { query: "idli sambar", quantity: 2 }]],
+    ["I want prawn curry", [{ query: "prawn curry", quantity: null }]], ["something nice", []], ["get me a pizza", [{ query: "pizza", quantity: null }]],
+    ["do plate chole bhature mangwa do", [{ query: "chole bhature", quantity: 2 }]],
+  ])("%s", (text, wants) => expect(understand(text).wants).toEqual(wants));
+  it.each([
+    ["make it two", { action: "quantity", quantity: 2 }], ["do kar do", { action: "quantity", quantity: 2 }], ["make that 3", { action: "quantity", quantity: 3 }],
+    ["swap the paneer for something less spicy", { action: "swap", target: "paneer", compare: "milder", wants: [] }],
+    ["replace the dosa with idli", { action: "swap", target: "dosa", wants: [{ query: "idli", quantity: null }] }],
+    ["remove the brownie", { action: "remove", target: "brownie" }], ["where is my order?", { action: "track" }], ["cancel my order", { action: "cancel" }],
+    ["my usual please", { action: "usual" }], ["chicken biryani for two", { people: 2 }], ["the second one", { pick: 2 }],
+    ["order from Spice House 7, whatever they recommend", { restaurant: "spice house 7", wants: [] }], ["clear the cart", { action: "clear" }],
+  ])("%s", (text, expected) => expect(understand(text)).toMatchObject(expected));
+});
+
+describe("consent", () => {
+  it.each(["yes", "Yes please", "ok", "haan kar do", "go ahead", "Place the order", "confirm", "👍", "yes, place it", "theek hai kar do"])("%s is a yes", (t) => expect(readConsent(t)).toBe("yes"));
+  it.each(["yes but make it two", "yes?", "is it spicy", "I said yes yesterday to something else", "good", "what if I say yes", "the order", ""])("%s is not", (t) => expect(readConsent(t)).not.toBe("yes"));
+  it.each(["no", "nahi", "wait", "don't order"])("%s is a no", (t) => expect(readConsent(t)).toBe("no"));
+});
+
+describe("ask or act", () => {
+  it("asks exactly for the sample intents that expect a question", () => {
+    for (const intent of intents) {
+      const u = understand(intent.text);
+      const asks = u.action === "order" ? isTooVague(u) : u.action === "quantity"; // "make it two" with an empty cart
+      expect(asks, intent.text).toBe("asks_clarifying_question" in intent.expect);
+    }
+  });
+  it.each(["I'm hungry", "order food", "something under 300", "hello can you order dinner"])("asks for %s", (t) => expect(isTooVague(understand(t))).toBe(true));
+  it.each(["something spicy", "pizza", "kuch meetha", "light lunch"])("acts on %s", (t) => expect(isTooVague(understand(t))).toBe(false));
+});

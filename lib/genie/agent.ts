@@ -1,0 +1,199 @@
+import type { LanguageModel, ModelMessage } from "ai";
+import type { Db } from "../db";
+import { readCart, type CartView } from "../domain/cart";
+import { checkEater, stricterDiet } from "../domain/guardrails";
+import { orderHistory } from "../domain/orders";
+import type { Dish, User } from "../domain/types";
+import { configuredModel, runLlm } from "./llm";
+import { runRules } from "./rules";
+import { ToolSession } from "./session";
+import { newState, type EngineName, type GenieEvent, type GenieState, type Preview } from "./types";
+import { isTooVague, understand, type Understood } from "./understand";
+
+interface TurnInput {
+  db: Db; user: User; token: string; message: string; mcpUrl: string; emit: (e: GenieEvent) => void;
+  /** The preview card the user pressed "Place order" on. It has to match the preview that is waiting. */
+  confirmationId?: string;
+  engine?: EngineName; model?: { model: LanguageModel; id: string }; fetcher?: typeof fetch; signal?: AbortSignal;
+}
+
+/**
+ * One turn of the conversation. Everything that must never go wrong happens here, outside the model:
+ * limits, consent, the preview after every cart change, and placing the order.
+ */
+export async function runTurn(input: TurnInput) {
+  const { db, user, token, message } = input;
+  const started = performance.now();
+  const events: GenieEvent[] = [];
+  const emit = (e: GenieEvent) => { events.push(e); input.emit(e); };
+  const speak = (text: string) => emit({ type: "text", delta: text });
+
+  const state = await loadState(db, user.id);
+  const u = understand(message);
+  const waiting = state.pending?.turn === state.turn ? state.pending : null; // only the very next message can be the yes
+  state.turn++;
+  state.pending = null;
+  state.hinglish = u.hinglish || (state.hinglish && message.split(/\s+/).length <= 3);
+  const say = (english: string, hinglish: string) => (state.hinglish ? hinglish : english);
+
+  const tools = await ToolSession.open(input.mcpUrl, token, state, emit, input.fetcher);
+  let engine: EngineName = "rules", modelId: string | null = null, inputTokens = 0, outputTokens = 0;
+
+  /** Shows what would be ordered and asks. The only way state.pending gets set. */
+  const askToConfirm = async (preview: Preview | null) => {
+    const p = preview ?? (await tools.call<Preview>("preview_order"));
+    if (!("confirmation_id" in p) && !p.ok) return speak(` ${p.message}`);
+    const shown = "confirmation_id" in p ? p : p.data;
+    state.pending = { id: shown.confirmation_id, turn: state.turn };
+    emit({ type: "preview", preview: shown, again: [] });
+    speak(say(
+      ` That's ₹${shown.total}, reaching you in about ${shown.eta_minutes} minutes.${shown.over_budget ? ` It's over your usual ₹${shown.budget}.` : ""} Shall I place the order?`,
+      ` Total ₹${shown.total}, lagbhag ${shown.eta_minutes} minute mein.${shown.over_budget ? ` Aapke usual ₹${shown.budget} se zyada hai.` : ""} Order kar doon?`,
+    ));
+  };
+
+  const cartNow = async () => (await readCart(db, user)).view;
+  try {
+    const cart = await cartNow();
+    const button = input.confirmationId; // pressed "Place order" on a preview card
+    const isYes = button ? button === waiting?.id : u.consent === "yes";
+
+    if (isYes && waiting) await place(waiting.id);
+    else if (button && !cart.items.length) speak(say("That preview is out of date and your cart is empty, so nothing was ordered.", "Woh preview purana hai aur cart khali hai, toh kuch order nahi hua."));
+    else if (button || (isYes && cart.items.length && !state.replaceWith && !state.options.length)) {
+      speak(button ? say("That preview is out of date, so I checked your cart again.", "Woh preview purana tha, toh cart dobara check kiya.") : say("Here is your order as it stands.", "Yeh raha aapka order."));
+      await askToConfirm(null);
+    } else if (waiting && u.consent === "no" && isPlainNo(u)) {
+      speak(say("Okay, nothing is ordered. Your cart is saved. Want to change something?", "Theek hai, kuch order nahi kiya. Cart saved hai. Kuch badalna hai?"));
+    } else await converse(cart);
+
+    async function place(id: string) {
+      const r = await tools.call("place_order", { confirmation_id: id });
+      if (!r.ok) {
+        speak(r.message);
+        if (["CART_CHANGED", "CONFIRMATION_EXPIRED"].includes(r.code!)) await askToConfirm(null);
+      } else if (!r.data.placed) {
+        state.pending = { id: r.data.second_confirmation_id, turn: state.turn };
+        const preview = { ...(await cartNow()), confirmation_id: r.data.second_confirmation_id } as Preview;
+        emit({ type: "preview", preview, again: r.data.second_confirmation_reasons });
+        speak(say(`Just to be sure: ${r.data.second_confirmation_reasons.join(" ")} Do you still want it?`, `Ek baar aur pakka karna hai: ${r.data.second_confirmation_reasons.join(" ")} Phir bhi order karun?`));
+      } else {
+        Object.assign(state, { budget: null, maxEta: null, options: [], replaceWith: null });
+        const tracked = await tools.call("track_order", { order_id: r.data.order_id });
+        if (tracked.ok) emit({ type: "order", order: tracked.data });
+        speak(say(`Done! ${r.data.message} I'll post updates here.`, `Ho gaya! Order ${r.data.order_id}, ₹${r.data.total}, lagbhag ${r.data.eta_minutes} minute. Updates yahin dunga.`));
+      }
+    }
+
+    async function converse(before: CartView) {
+      state.avoid = [...new Set([...state.avoid, ...u.avoid])];
+      if (u.diet && u.dietIsPersonal) state.diet = state.diet ? stricterDiet(state.diet, u.diet) : u.diet;
+      if (u.budget !== null) state.budget = u.budget;
+      if (u.maxEta !== null) state.maxEta = u.maxEta;
+      const removed = await dropUnsafe(before);
+      const cart = removed.length ? await cartNow() : before;
+      if (removed.length) speak(say(`I took ${removed.join(" and ")} out of your cart because of what you just told me. `, `Aapne jo bataya uske hisaab se ${removed.join(" aur ")} cart se hata diya. `));
+
+      if (removed.length && u.action === "order" && isTooVague(u)) {
+        if (cart.items.length) return askToConfirm(null);
+        return speak(say("What would you like instead?", "Ab kya chahiye?"));
+      }
+
+      const answersOffer = state.options.length > 0 || state.replaceWith !== null;
+      const editsNothing = ["quantity", "more", "swap", "remove"].includes(u.action) && !cart.items.length;
+      const mustAsk = editsNothing || (u.action === "order" && isTooVague(u) && !cart.items.length && !answersOffer && !state.asked && !u.avoid.length);
+
+      const llm = input.engine === "rules" ? null : input.model ?? configuredModel();
+      if (input.engine === "llm" && !llm) throw new Error("No LLM is configured: set LLM_API_KEY.");
+      const offered = state.options, replace = state.replaceWith;
+      state.options = []; state.replaceWith = null; // offers are good for one reply; the engine may set new ones
+      const wasAsked = state.asked;
+      if (llm) {
+        try {
+          const usual = (await orderHistory(db, user, 1)).usual[0];
+          const out = await runLlm({
+            model: llm.model, history: await loadHistory(db, user.id, message), u, mustAsk, user, state, cart, tools, emit, signal: input.signal,
+            usual: usual ? `${usual.quantity} x ${usual.name} (${usual.dish_id}) from ${usual.restaurant_name}` : null,
+          });
+          engine = "llm"; modelId = llm.id; inputTokens = out.inputTokens; outputTokens = out.outputTokens;
+          state.asked = mustAsk;
+          if (/\border(?:ed| (?:is|has been|was))? (?:placed|confirmed)\b/i.test(out.text)) speak(say(" To be clear, nothing is ordered until you say yes.", " Jab tak aap haan nahi bolte, kuch order nahi hoga."));
+        } catch (error) {
+          if (input.engine === "llm" || input.signal?.aborted) throw error;
+          console.error("LLM failed, falling back to rules:", error instanceof Error ? error.message : error);
+          if (!tools.cartChanged) await useRules();
+        }
+      } else await useRules();
+
+      async function useRules() {
+        Object.assign(state, { options: offered, replaceWith: replace, asked: wasAsked });
+        const shown = state.options;
+        const text = await runRules({ u, user, state, tools, cart, emit });
+        if (state.options === shown) state.options = []; // not renewed, so they have been answered
+        if (state.replaceWith === replace) state.replaceWith = null;
+        if (!isTooVague(u)) state.asked = false;
+        speak(text);
+      }
+
+      if (!tools.cartChanged && !tools.preview) return;
+      const after = await cartNow();
+      if (!after.items.length) return;
+      if (state.budget !== null && after.total > state.budget)
+        return speak(say(` Your cart is ₹${after.total}, over the ₹${state.budget} you asked for. Shall I find something cheaper?`, ` Cart ₹${after.total} ka hai, aapke ₹${state.budget} se zyada. Kuch sasta dekhun?`));
+      await askToConfirm(tools.preview);
+    }
+
+    /** "Actually, I'm allergic to dairy" has to apply to what is already in the cart too. */
+    async function dropUnsafe(cart: CartView) {
+      const removed: string[] = [];
+      if (!state.avoid.length && !state.diet) return removed;
+      for (const item of cart.items.filter((i) => !i.for_guest)) {
+        const [dish] = await db.query<Dish>("SELECT * FROM dishes WHERE id = $1", [item.dish_id]);
+        if (!checkEater(dish!, { diet: stricterDiet(user.diet, state.diet ?? "nonveg"), allergens: state.avoid }).length) continue;
+        await tools.call("update_cart", { dish_id: item.dish_id, quantity: 0 });
+        removed.push(item.name);
+      }
+      return removed;
+    }
+  } finally {
+    await tools.close();
+  }
+
+  const done: GenieEvent = { type: "done", engine, model: modelId, tool_calls: tools.calls, ms: Math.round(performance.now() - started), input_tokens: inputTokens, output_tokens: outputTokens };
+  await save(db, user.id, message, events, done, state); // before "done", so a client that reacts to it sees the saved turn
+  emit(done);
+}
+
+const isPlainNo = (u: Understood) => !u.wants.length && u.quantity === null && ["order", "cancel"].includes(u.action) && isTooVague(u);
+
+// ---- persistence -----------------------------------------------------------------
+
+async function loadState(db: Db, userId: string): Promise<GenieState> {
+  const [row] = await db.query<{ state: GenieState }>("SELECT state FROM genie_state WHERE user_id = $1", [userId]);
+  return { ...newState(), ...row?.state };
+}
+
+async function loadHistory(db: Db, userId: string, message: string): Promise<ModelMessage[]> {
+  const rows = await db.query<{ role: "user" | "assistant"; content: string }>(
+    "SELECT role, content FROM (SELECT * FROM messages WHERE user_id = $1 AND content <> '' ORDER BY id DESC LIMIT 12) m ORDER BY id", [userId],
+  );
+  return [...rows.map(({ role, content }) => ({ role, content })), { role: "user" as const, content: message }];
+}
+
+async function save(db: Db, userId: string, message: string, events: GenieEvent[], done: GenieEvent, state: GenieState) {
+  const text = events.filter((e) => e.type === "text").map((e) => e.delta).join("").trim();
+  // Raw tool results are only for the live trace. Keeping them would store every menu again with every message.
+  const kept = events.filter((e) => e.type !== "text" && e.type !== "tool_start" && e.type !== "cart").map((e) => (e.type === "tool_end" ? { ...e, result: null } : e));
+  const args = Object.fromEntries(events.filter((e) => e.type === "tool_start").map((e) => [e.id, e.args]));
+  await db.tx(async (sql) => {
+    await sql.query("INSERT INTO messages (user_id, role, content) VALUES ($1, 'user', $2)", [userId, message]);
+    await sql.query("INSERT INTO messages (user_id, role, content, meta) VALUES ($1, 'assistant', $2, $3)", [userId, text, JSON.stringify({ events: [...kept, done], args })]);
+    await sql.query("INSERT INTO genie_state (user_id, state) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET state = EXCLUDED.state", [userId, JSON.stringify(state)]);
+  });
+}
+
+/** A new chat forgets the conversation and its limits. The profile, cart and orders stay. */
+export async function resetChat(db: Db, userId: string) {
+  await db.query("DELETE FROM messages WHERE user_id = $1", [userId]);
+  await db.query("DELETE FROM genie_state WHERE user_id = $1", [userId]);
+}

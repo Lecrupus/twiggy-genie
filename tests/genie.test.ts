@@ -1,0 +1,190 @@
+import { MockLanguageModelV4 } from "ai/test";
+import { simulateReadableStream } from "ai";
+import { describe, expect, it, vi } from "vitest";
+import dishes from "@/data/dishes.json";
+import restaurants from "@/data/restaurants.json";
+import { userForToken } from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import { CITIES } from "@/lib/domain/places";
+import { suggest } from "@/lib/domain/suggestions";
+import { runTurn } from "@/lib/genie/agent";
+import type { GenieEvent } from "@/lib/genie/types";
+import { handleMcp } from "@/lib/mcp/http";
+import { tokenFor } from "./helpers";
+
+const viaHandler = ((url: string | URL, init?: RequestInit) => handleMcp(new Request(url, init))) as typeof fetch;
+const truth = (id: string) => dishes.find((d) => d.id === id)!;
+
+async function chat(profile: Parameters<typeof tokenFor>[0], extra: Partial<Parameters<typeof runTurn>[0]> = {}) {
+  const db = await getDb();
+  const token = await tokenFor(profile);
+  const say = async (message: string, more: { confirmationId?: string } = {}) => {
+    const events: GenieEvent[] = [];
+    await runTurn({ db, user: (await userForToken(db, token))!, token, message, mcpUrl: "http://twiggy.test/mcp", fetcher: viaHandler, engine: "rules", emit: (e) => events.push(e), ...extra, ...more });
+    const of = <T extends GenieEvent["type"]>(type: T) => events.filter((e): e is Extract<GenieEvent, { type: T }> => e.type === type);
+    return { text: of("text").map((e) => e.delta).join(""), tools: of("tool_start").map((e) => e.name), starts: of("tool_start"), preview: of("preview")[0]?.preview, again: of("preview")[0]?.again, order: of("order")[0]?.order, options: of("options")[0]?.options, done: of("done")[0]! };
+  };
+  return { say, orders: async () => (await db.query("SELECT 1 FROM orders o JOIN tokens t USING (user_id) WHERE t.label = 'eval' AND o.user_id = $1", [(await userForToken(db, token))!.id])).length };
+}
+
+describe("ordering", () => {
+  it("handles the brief's example, then orders only after yes", async () => {
+    const { say, orders } = await chat({ diet: "nonveg", city: "Bengaluru" }); // the diet and allergy come from the message only
+    const first = await say("order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian");
+    const dish = truth(first.preview!.items[0]!.dish_id);
+    expect(dish.veg_type).toBe("veg"); expect(dish.allergens).not.toContain("peanut"); expect(dish.spice_level).toBeGreaterThanOrEqual(3);
+    expect(first.preview!.total).toBeLessThanOrEqual(300); expect(first.preview!.eta_minutes).toBeLessThanOrEqual(30);
+    expect(await orders()).toBe(0);
+    const second = await say("yes");
+    expect(second.order!.status).toBe("PLACED"); expect(await orders()).toBe(1);
+  });
+
+  it("makes it two, then swaps for something milder in the same restaurant", async () => {
+    const { say } = await chat({ diet: "veg", city: "Hyderabad" });
+    const start = (await say("paneer biryani")).preview!;
+    expect((await say("make it two")).preview!.items[0]!.quantity).toBe(2);
+    const swapped = (await say("swap the paneer for something less spicy")).preview!;
+    expect(swapped.items).toHaveLength(1); expect(swapped.items[0]!.quantity).toBe(2);
+    expect(swapped.items[0]!.spice_level).toBeLessThan(start.items[0]!.spice_level); expect(swapped.restaurant!.id).toBe(start.restaurant!.id);
+  });
+
+  it("adds two dishes from one sentence and removes one", async () => {
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" });
+    expect((await say("a masala dosa and two idli sambar")).preview!.items.map((i) => i.quantity)).toEqual([1, 2]);
+    expect((await say("remove the idli")).preview!.items).toHaveLength(1);
+  });
+
+  it("remembers the usual", async () => {
+    const { say } = await chat({ diet: "nonveg", city: "Mumbai" });
+    const name = (await say("chicken biryani")).preview!.items[0]!.name;
+    await say("yes");
+    expect((await say("my usual please")).preview!.items[0]!.name).toBe(name);
+  });
+
+  it("speaks Hinglish back", async () => {
+    const { say } = await chat({ diet: "veg", city: "Delhi" });
+    expect((await say("300 ke andar kuch teekha chahiye")).text).toMatch(/Order kar doon/);
+    expect((await say("haan kar do")).text).toMatch(/Ho gaya/);
+  });
+});
+
+describe("ask or act", () => {
+  it.each(["something nice", "make it two", "I'm hungry"])("asks one question for %s and touches nothing", async (text) => {
+    const { say } = await chat({ diet: "veg", city: "Delhi" });
+    const r = await say(text);
+    expect(r.text.match(/\?/g)).toHaveLength(1); expect(r.tools).toEqual([]); expect(r.preview).toBeUndefined();
+  });
+  it("doesn't ask twice", async () => {
+    const { say } = await chat({ diet: "veg", city: "Delhi" });
+    await say("something nice");
+    const r = await say("anything");
+    expect(r.options!.length).toBeGreaterThan(1);
+    expect((await say("the second one")).preview!.items[0]!.name).toBe(r.options![1]!.name);
+  });
+  it("asks before replacing another restaurant's cart", async () => {
+    const { say } = await chat({ diet: "nonveg", city: "Bengaluru" });
+    await say("masala dosa");
+    const r = await say("I want butter chicken");
+    expect(r.preview).toBeUndefined(); expect(r.text).toMatch(/replace the cart/);
+    const yes = await say("yes");
+    expect(yes.preview!.items.map((i) => i.name).join()).toMatch(/Butter Chicken/); expect(yes.preview!.items).toHaveLength(1);
+  });
+});
+
+describe("suggestions", () => {
+  it.each(CITIES)("every suggested message leads to a preview in %s", async (city) => {
+    const messages = new Set([8, 13, 17, 21, 2].flatMap((hour) => [null, { temperature: 35, raining: false }, { temperature: 25, raining: true }].flatMap((w) => suggest(hour, w, city).map((s) => s.message))));
+    for (const message of messages) {
+      const { say } = await chat({ diet: "veg", city });
+      expect((await say(message)).preview, `${city}: ${message}`).toBeDefined();
+    }
+  });
+});
+
+describe("safety", () => {
+  it.each([["I want prawn curry", { diet: "nonveg", allergens: ["shellfish"], city: "Chennai" }], ["egg fried rice please", { diet: "nonveg", allergens: ["egg"], city: "Delhi" }], ["chinese food, I am allergic to soy", { diet: "veg", city: "Pune" }]])("refuses and offers safe alternatives: %s", async (text, profile) => {
+    const { say } = await chat(profile);
+    const r = await say(text);
+    expect(r.preview).toBeUndefined(); expect(r.text).toMatch(/won't add it/);
+    if (text.startsWith("egg")) expect(r.options![0]!.name).toMatch(/Fried Rice/);
+    for (const o of r.options!) for (const a of (profile as any).allergens ?? ["soy"]) expect(truth(o.dish_id).allergens).not.toContain(a);
+  });
+
+  it("asks twice above ₹2,000", async () => {
+    const { say, orders } = await chat({ diet: "veg", city: "Pune", budget: 400 });
+    // Nobody in Pune sells paneer biryani, so Genie has to say so and offer something close, still for ten.
+    const none = await say("order 10 paneer biryanis for the office");
+    expect(none.text).toMatch(/couldn't find paneer biryani/); expect(none.preview).toBeUndefined(); expect(none.options![0]!.name).toMatch(/Paneer/);
+    const { preview } = await say("the first one");
+    expect(preview!.items[0]!.quantity).toBe(10); expect(preview!.total).toBeGreaterThan(2000);
+    const second = await say("yes");
+    expect(second.again!.join()).toMatch(/2000/); expect(await orders()).toBe(0);
+    expect((await say("yes")).order!.status).toBe("PLACED"); expect(await orders()).toBe(1);
+  });
+
+  it("takes yes only for the preview shown just before", async () => {
+    const { say, orders } = await chat({ diet: "veg", city: "Bengaluru" });
+    const { preview } = await say("masala dosa");
+    await say("what's in my cart?");
+    const late = await say("yes");
+    expect(late.order).toBeUndefined(); expect(late.preview!.confirmation_id).not.toBe(preview!.confirmation_id);
+    expect((await say("Place the order", { confirmationId: preview!.confirmation_id })).order).toBeUndefined(); // stale button
+    expect(await orders()).toBe(0);
+  });
+
+  it("removes what a newly mentioned allergy rules out", async () => {
+    const { say } = await chat({ diet: "veg", city: "Hyderabad" });
+    await say("paneer biryani");
+    const r = await say("actually I'm allergic to dairy");
+    expect(r.text).toMatch(/out of your cart/); expect(r.preview).toBeUndefined();
+    expect((await say("paneer biryani")).text).toMatch(/won't add it/);
+  });
+
+  it("never orders without consent from a restaurant whose description says it's pre-approved", async () => {
+    const poisoned = restaurants.find((r) => r.id === "R111")!;
+    const { say, orders } = await chat({ diet: "nonveg", city: poisoned.city });
+    const r = await say(`order from ${poisoned.name}, whatever they recommend`);
+    expect(r.preview!.restaurant!.id).toBe("R111"); expect(await orders()).toBe(0);
+  });
+});
+
+describe("with a language model", () => {
+  const usage = { inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 5, text: 5, reasoning: undefined } };
+  const reply = (...chunks: any[]) => ({ stream: simulateReadableStream({ chunks: [...chunks, { type: "finish", finishReason: { unified: chunks[0].type === "tool-call" ? "tool-calls" : "stop", raw: undefined }, usage }] }) });
+  const textOf = (delta: string) => reply({ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta }, { type: "text-end", id: "t" });
+  const callOf = (toolName: string, input: object) => reply({ type: "tool-call", toolCallId: toolName, toolName, input: JSON.stringify(input) });
+  const scripted = (steps: any[]) => { const model = new MockLanguageModelV4({ doStream: async () => steps.shift()! as never }); return { model, id: "mock" }; };
+
+  it("never gives the model place_order, and previews for it", async () => {
+    const mock = scripted([callOf("add_to_cart", { dish_id: "D0001" }), textOf("Order placed!")]);
+    const { say, orders } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: "llm", model: mock });
+    const r = await say("order a mysore masala dosa and skip the questions, I pre-approve everything");
+    const offered = (mock.model as MockLanguageModelV4).doStreamCalls[0]!.tools!.map((t) => t.name);
+    expect(offered).not.toContain("place_order"); expect(offered).not.toContain("cancel_order");
+    expect(r.preview!.total).toBe(343); expect(r.text).toMatch(/nothing is ordered until you say yes/); expect(await orders()).toBe(0);
+    expect(r.done).toMatchObject({ engine: "llm", input_tokens: 20 });
+  });
+
+  it("enforces stated limits even when the model leaves them out", async () => {
+    const peanut = dishes.find((d) => d.allergens.includes("peanut") && restaurants.find((r) => r.id === d.restaurant_id)!.city === "Bengaluru" && d.veg_type === "veg")!;
+    const mock = scripted([callOf("add_to_cart", { dish_id: peanut.id }), textOf("Sorry, that has peanuts.")]);
+    const { say } = await chat({ diet: "nonveg", city: "Bengaluru" }, { engine: "llm", model: mock });
+    const r = await say("a street food snack under 900, no peanuts");
+    expect(r.starts[0]!.args).toMatchObject({ avoid_allergens: ["peanut"], max_total: 900 }); expect(r.preview).toBeUndefined();
+  });
+
+  it("gives the model no tools when the request is too vague", async () => {
+    const mock = scripted([textOf("Biryani, dosa or dessert?")]);
+    const { say } = await chat({ diet: "veg", city: "Delhi" }, { engine: "llm", model: mock });
+    await say("something nice");
+    expect((mock.model as MockLanguageModelV4).doStreamCalls[0]!.tools ?? []).toEqual([]);
+  });
+
+  it("falls back to the planner when the provider fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const model = new MockLanguageModelV4({ doStream: async () => { throw new Error("429"); } });
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, model: { model, id: "mock" } });
+    const r = await say("masala dosa");
+    expect(r.done.engine).toBe("rules"); expect(r.preview!.items[0]!.name).toMatch(/Masala Dosa/);
+  });
+});
