@@ -144,6 +144,7 @@ async function act(turn: Turn, say: Say): Promise<string> {
     }
     if (isTooVague(u)) {
       if (state.topic && (setsLimits(u) || u.compare)) return order(turn, say); // "under 200 then" still means the biryani
+      if (u.maxEta !== null) return surprise(turn, say, say(`These can reach you within ${u.maxEta} minutes. Which one?`, `Yeh ${u.maxEta} minute ke andar pahunch jayenge. Kaunsa?`)); // someone in a hurry wants options, not a question
       return state.asked || u.delegates ? surprise(turn, say) : clarify(turn, say);
     }
     return order(turn, say);
@@ -183,6 +184,7 @@ async function surprise(turn: Turn, say: Say, lead?: string): Promise<string> {
 function clarify({ user, state }: Turn, say: Say): string {
   state.asked = true;
   const veg = user.diet === "jain" ? "Jain" : user.diet === "veg" ? "veg" : "";
+  if (state.maxEta !== null) return say(`Within ${state.maxEta} minutes is doable. Do you want something spicy, something light, or a dessert?`, `${state.maxEta} minute mein ho jayega. Teekha chahiye, halka, ya meetha?`);
   if (state.budget !== null) return say(`Under ${rupees(state.budget)} works. Do you want something spicy, something light, or a dessert?`, `${rupees(state.budget)} ke andar ho jayega. Teekha chahiye, halka, ya meetha?`);
   return say(
     `Happy to. What are you in the mood for: a ${veg ? `${veg} ` : ""}biryani, something South Indian, street food, or a dessert?`,
@@ -222,8 +224,8 @@ async function tellAbout(turn: Turn, say: Say): Promise<string> {
 /** Another dish in the same order: where it is sold, and why not where it isn't. */
 interface Side { want: Want; at: Map<string, DishCard>; hidden: Search["hidden"] }
 const findSides = ({ tools, u }: Turn, wants: Want[]) => Promise.all(wants.map(async (want): Promise<Side> => {
-  const { data } = await tools.call<Search>("search_restaurants", { query: want.query, diet: u.diet ?? undefined, limit: 20 });
-  const best = (r: FoundRestaurant) => [...r.matching_dishes].sort((a, b) => surplus(a.name, want.query, u.size) - surplus(b.name, want.query, u.size))[0]!;
+  const { data } = await tools.call<Search>("search_restaurants", { query: want.query, diet: u.diet ?? (want.veg ? "veg" : undefined), limit: 20 });
+  const best = (r: FoundRestaurant) => [...r.matching_dishes].sort((a, b) => surplus(a.name, want.query, u.size, want.veg) - surplus(b.name, want.query, u.size, want.veg))[0]!;
   return { want, at: new Map((data.restaurants ?? []).map((r) => [r.id, best(r)])), hidden: data.hidden };
 }));
 
@@ -234,19 +236,21 @@ async function order(turn: Turn, say: Say): Promise<string> {
   const [first, ...rest] = u.wants.length ? u.wants : [{ query: (isTooVague(u) && state.topic?.query) || "", quantity: null } as Want];
   const topic = u.wants.length || !isTooVague(u) ? null : state.topic;
   const quantity = first!.quantity ?? u.people ?? u.quantity ?? 1;
-  const unknown = u.wants.map((w) => w.unknown).filter(Boolean).join(", ");
-  const note = unknown ? say(`No menu here mentions "${unknown}", so I went by ${first!.query}. `, `Menu mein "${unknown}" nahi hai, toh ${first!.query} dekha. `) : "";
+  const diet = u.diet ?? (first!.veg ? "veg" : undefined);
+  const unknown = u.unknown ?? u.wants.map((w) => w.unknown).filter(Boolean).join(", ");
+  const by = first!.query || say("the rest", "baaki baaton se");
+  const note = unknown ? say(`No menu here mentions "${unknown}", so I went by ${by}. `, `Menu mein "${unknown}" nahi hai, toh ${by} dekha. `) : "";
 
   // Adding to an open cart: stay with the same restaurant when it has the dish.
   if (cart.restaurant && u.wants.length) {
-    const here = await onMenu(turn, cart.restaurant.id, first!.query);
+    const here = await onMenu(turn, cart.restaurant.id, first!.query, first!.veg);
     if (here) return note + (await addAll(turn, toOption(cart.restaurant, here, quantity), quantity, await findSides(turn, rest), say));
   }
 
   const limits = {
     max_price: state.budget !== null ? Math.max(1, Math.floor(state.budget / quantity)) : undefined, max_eta_minutes: state.maxEta ?? undefined, min_rating: u.minRating ?? undefined,
     min_spice: u.spice === "hot" ? 3 : topic?.min_spice, max_spice: u.spice === "mild" ? 1 : u.compare === "milder" || u.light ? 2 : topic?.max_spice,
-    diet: u.diet ?? undefined, sort_by: u.sort ?? undefined,
+    diet, sort_by: u.sort ?? undefined,
   };
   const cuisine = u.cuisine ?? topic?.cuisine ?? (u.light && !first!.query && !u.restaurant ? "Healthy" : undefined);
   const what = { query: [first!.query, u.restaurant].filter(Boolean).join(" ") || undefined, cuisine: cuisine ?? undefined };
@@ -255,7 +259,7 @@ async function order(turn: Turn, say: Say): Promise<string> {
   let { data: found } = await tools.call<Search>("search_restaurants", { ...what, ...limits, limit });
   if (!found.restaurants?.length && u.light && what.cuisine === "Healthy") found = (await tools.call<Search>("search_restaurants", { ...limits, max_spice: 1, limit })).data;
 
-  let ranked = rank(found.restaurants ?? [], first!.query, user.budget, quantity, u.sort, u.size);
+  let ranked = rank(found.restaurants ?? [], first!.query, user.budget, quantity, u.sort, u.size, first!.veg);
   for (const query of first!.or ?? []) { // "mutton or lamb", "idli or dosa": the best of each, in turn
     const { data } = await tools.call<Search>("search_restaurants", { ...what, query: [query, u.restaurant].filter(Boolean).join(" "), ...limits, limit });
     const others = rank(data.restaurants ?? [], query, user.budget, quantity, u.sort, u.size);
@@ -356,7 +360,7 @@ async function nothingFits(turn: Turn, query: string, quantity: number, limits: 
   } else {
     // Closest first. For "egg fried rice" try "fried rice", then "rice", then "egg", then anything within the limits.
     const terms = words(query);
-    const looser = [...new Set([terms.slice(1).join(" "), ...terms.reverse()])].filter((q) => q && q !== query);
+    const looser = [...new Set([terms.slice(1).join(" "), ...[...terms].reverse()])].filter((q) => q && q !== query);
     const cuisine = closestCuisine(query);
     attempts = [...(cuisine ? [{ ...limits, cuisine }] : looser.slice(0, 3).map((q) => ({ ...limits, query: q }))), limits];
   }

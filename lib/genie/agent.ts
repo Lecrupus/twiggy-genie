@@ -101,7 +101,7 @@ export async function runTurn(input: TurnInput) {
       if (u.maxEta !== null) state.maxEta = u.maxEta;
       const removed = await dropUnsafe(before);
       const cart = removed.length ? await cartNow() : before;
-      if (removed.length) speak(say(`I took ${removed.join(" and ")} out of your cart because of what you just told me. `, `Aapne jo bataya uske hisaab se ${removed.join(" aur ")} cart se hata diya. `));
+      if (removed.length) speak(say(`I took this out of your cart: ${removed.map((r) => r.why).join(" ")} `, `Yeh cart se hata diya: ${removed.map((r) => r.name).join(", ")}. Aapne jo bataya uske hisaab se yeh theek nahi tha. `));
 
       if (removed.length && ["order", "add"].includes(u.action) && isTooVague(u)) {
         if (cart.items.length) return askToConfirm(null);
@@ -111,7 +111,7 @@ export async function runTurn(input: TurnInput) {
       const answersOffer = state.options.length > 0 || state.replaceWith !== null;
       const editsNothing = ["quantity", "more", "swap", "remove"].includes(u.action) && !cart.items.length && !u.wants.length;
       const refines = state.topic !== null && (setsLimits(u) || u.compare !== null); // "under 200 then", after a biryani was too dear
-      const mustAsk = editsNothing || (u.action === "order" && isTooVague(u) && !cart.items.length && !answersOffer && !refines && !state.asked && !u.delegates && !u.cannot.length && !u.elsewhere && !u.avoid.length);
+      const mustAsk = editsNothing || (u.action === "order" && isTooVague(u) && !cart.items.length && !answersOffer && !refines && !state.asked && !u.delegates && u.maxEta === null && !u.cannot.length && !u.elsewhere && !u.avoid.length);
 
       const llm = input.engine === "rules" ? null : input.model ?? configuredModel();
       if (input.engine === "llm" && !llm) throw new Error("No LLM is configured: set LLM_API_KEY.");
@@ -167,13 +167,14 @@ export async function runTurn(input: TurnInput) {
 
     /** "Actually, I'm allergic to dairy" has to apply to what is already in the cart too. */
     async function dropUnsafe(cart: CartView) {
-      const removed: string[] = [];
+      const removed: { name: string; why: string }[] = [];
       if (!state.avoid.length && !state.diet) return removed;
       for (const item of cart.items.filter((i) => !i.for_guest)) {
         const [dish] = await db.query<Dish>("SELECT * FROM dishes WHERE id = $1", [item.dish_id]);
-        if (!checkEater(dish!, { diet: stricterDiet(user.diet, state.diet ?? "nonveg"), allergens: state.avoid }).length) continue;
+        const [block] = checkEater(dish!, { diet: stricterDiet(user.diet, state.diet ?? "nonveg"), allergens: state.avoid });
+        if (!block) continue;
         await tools.call("update_cart", { dish_id: item.dish_id, quantity: 0 });
-        removed.push(item.name);
+        removed.push({ name: item.name, why: block.message });
       }
       return removed;
     }

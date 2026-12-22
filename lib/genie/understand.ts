@@ -1,7 +1,7 @@
 import { normaliseAllergens } from "../domain/guardrails";
 import { matchCuisine, words, type SortBy } from "../domain/catalog";
 import type { Diet } from "../domain/types";
-import { isDish, menuWord, PLACE_WORDS } from "./vocabulary";
+import { isDish, isOtherFood, menuWord, PLACE_WORDS } from "./vocabulary";
 import { FILLER, NUM, readExclusions, readWants, toNumber, type Want } from "./wants";
 
 /**
@@ -32,6 +32,8 @@ export interface Understood {
   cuisine: string | null;
   restaurant: string | null;
   wants: Want[];
+  /** Words nobody here sells, in a message that made sense without them. */
+  unknown: string | null;
   size: "Large" | "Regular" | "Combo" | null;
   quantity: number | null;
   /** For "more": how many to add, or to take away when negative. */
@@ -49,7 +51,7 @@ export interface Understood {
   /** "No, butter chicken": what follows replaces what was just added. */
   corrects: boolean;
   /** What a question is about. */
-  asks: "time" | "price" | "place" | "label" | "unlabelled" | null;
+  asks: "time" | "price" | "place" | "label" | "safe" | "unlabelled" | null;
   /** The allergens a question names: "is it gluten free?" */
   asksAllergens: string[];
   /** "Perfect", "looks good": approval, but not the yes that places an order. */
@@ -181,17 +183,18 @@ export function understand(message: string): Understood {
   const { avoid: ruledOut, said, mentioned } = readAvoid(all);
   let avoid = ruledOut;
   for (const word of said) t = t.replace(new RegExp(`\\b${word}s?\\b`, "g"), " , "); // not something they want to eat
-  if (asks === "label" && !/allerg|intoleran|can'?t|celiac|coeliac/.test(all)) avoid = []; // "is it gluten free?" asks, it doesn't rule anything out
-  const diet = asks === "label" ? null : readDiet(all);
+  if ((asks === "label" || asks === "safe") && !/allerg|intoleran|can'?t|celiac|coeliac/.test(all)) avoid = []; // "is it gluten free?" asks, it doesn't rule anything out
+  let diet = asks === "label" || asks === "safe" ? null : readDiet(all);
+  const dietIsPersonal = diet !== null && has(/\b(i am|i'm|im|we are|we're|main|hum|i eat|i only eat)\b/);
 
-  const superlative = has(/\b(cheapest|lowest price|least expensive|sabse (sast[ai]|saste|mehe?ng[ai])|most expensive|priciest|costliest|fastest|quickest|best rated|(?:highest|top)[\s-]rated)\b/);
+  const superlative = has(/\b(cheapest|lowest price|least expensive|sabse (sast[ai]|saste|mehe?ng[ai])|most expensive|priciest|costliest|fastest|quickest|spiciest|hottest|mildest|best rated|(?:highest|top)[\s-]rated)\b/);
   const sort: SortBy | null = has(/\b(most expensive|priciest|costliest|sabse mehe?ng[ai])\b/) ? "price_high" : has(/\b(cheap|cheapest|lowest price|least expensive|affordable|sast[ai]|saste)\b/) ? "price_low"
-    : has(/\b(fastest|quickest|asap|as soon as possible|hurry|jaldi)\b/) ? "eta" : null;
+    : has(/\b(fastest|quickest|asap|as soon as possible|hurry|jaldi)\b/) ? "eta" : has(/\b(spiciest|hottest|sabse teekh?[aie])\b/) ? "spice_high" : has(/\bmildest\b/) ? "spice_low" : null;
   const compare = has(/\b(less (spicy|spice|hot)|milder|not (so|too|that|as|very) (spicy|hot)|kam (teekha|tikha|spicy)|(teekha|tikha|spicy) (kam|nahin?|mat)|too (spicy|hot))\b/) ? "milder"
     : has(/\b(spicier|more spicy|more (?:heat|spice)|hotter|zyada (teekha|tikha|spicy)|aur (teekha|tikha))\b/) ? "hotter"
     : !superlative && has(/\b(cheaper|less expensive|too (?:expensive|costly|pricey|much)|mehe?ng[ai]|sasta|saste)\b/) ? "cheaper"
     : has(/\b(faster|quicker|sooner|too (?:slow|long|late))\b/) ? "faster" : null;
-  const spice = asks || compare ? null : has(/\b(not spicy|(?:is|are|do|does)n'?t (?:be )?spicy|no spice|non[\s-]?spicy|mild|without spice)\b/) ? "mild" : has(/\b(spicy|fiery|teekha|tikha|teekhi|chatpata|masaledar)\b/) ? "hot" : null;
+  const spice = asks || compare ? null : has(/\b(not spicy|(?:is|are|do|does)n'?t (?:be )?spicy|no spice|nothing (?:too |very |that )?(?:spicy|hot)|no chill?i(?:es)?|non[\s-]?spicy|mild|without spice)\b/) ? "mild" : has(/\b(spicy|fiery|teekha|tikha|teekhi|chatpata|masaledar)\b/) ? "hot" : null;
   const size = has(/\b(large|bigger|big one|badi?a? wala)\b/) ? "Large" : has(/\b(regular|smaller|small one|chh?ota)\b/) ? "Regular" : has(/\bcombo\b/) ? "Combo" : null;
 
   if (diet === "jain") t = t.replace(/\b(?:no|without)?\s*(?:onions?|garlic)\b/g, " ");
@@ -217,7 +220,9 @@ export function understand(message: string): Understood {
   const nameOf = (s = "") => readWants(s).map((w) => w.query).join(" ") || null;
   if (swap) { target = nameOf(swap[1]); wishes = swap[2] ?? ""; }
   else if (remove) { target = nameOf(remove[1]); wishes = ""; }
-  const wants = readWants(wishes);
+  let wants = readWants(wishes);
+  // "2 veg biryani, 1 egg biryani": each dish has its own diet, the order as a whole has none.
+  if (diet === "veg" && !dietIsPersonal && wants.length > 1 && wants.some((w) => /\b(egg|chicken|mutton|fish|prawn|crab)\b/.test(w.query))) diet = null;
 
   // How many: "make it two", "do kar do", "noodles do kar do", "actually 4".
   const count = (s: string | undefined) => (s === "do" ? 2 : toNumber(s));
@@ -236,6 +241,11 @@ export function understand(message: string): Understood {
   let delta: number | null = null;
   if (less) { delta = -(count(less[1]) ?? 1); target ??= nameOf(line.replace(less[0], " ")); }
   else if (more && !has(/\banother (?:option|dish|restaurant|place|day|thing|time)\b/)) { delta = count(more[1]) ?? 1; target = wants[0]?.query ?? null; }
+
+  // A word no menu has is only a dish when the message says nothing else: "pizza", but not "my friend is joining, so one more".
+  const strangers = wants.every((w) => !isDish(w.query) && !w.query.split(" ").some(isOtherFood));
+  const unknown = strangers && wants.length && (delta !== null || compare || spice || superlative || cuisine || quantity !== null || asks || has(/\b(light|lite|halka)\b/)) ? wants.map((w) => w.query).join(" ") : null;
+  if (unknown) { wants = []; if (delta !== null && target && !isDish(target)) target = null; }
 
   const pickMatch = /\b(?:(?:option|number|no\.?)\s*(\d)|the (first|second|third|last|1st|2nd|3rd)|(first|second|third|pehla|dusra|doosra|teesra)( one| wala)?)\b/.exec(all);
   const ORDINAL: Record<string, number> = { first: 1, "1st": 1, pehla: 1, second: 2, "2nd": 2, dusra: 2, doosra: 2, third: 3, "3rd": 3, teesra: 3, last: -1 };
@@ -271,8 +281,8 @@ export function understand(message: string): Understood {
   return {
     text, budget: amount ? amount * (each ? headcount ?? 1 : 1) : null, maxEta: time ? Number(time[1]) : half ? 30 : hour ? 60 : null, minRating: rated ? Math.min(5, Number(rated[1])) : null,
     hinglish: all.split(/[^\p{L}']+/u).filter((w) => HINGLISH.has(w)).length >= 1,
-    avoid, exclude, diet, dietIsPersonal: diet !== null && has(/\b(i am|i'm|im|we are|we're|main|hum|i eat|i only eat)\b/),
-    spice, compare, sort, superlative, elsewhere, light: has(/\b(light|lite|halka)\b/), cuisine, restaurant, wants, size, quantity, delta, bare: tokens.length === 1 && alone !== undefined,
+    avoid, exclude, diet, dietIsPersonal,
+    spice, compare, sort, superlative, elsewhere, light: has(/\b(light|lite|halka)\b/), cuisine, restaurant, wants, unknown: spice && !asks ? unknown : null, size, quantity, delta, bare: tokens.length === 1 && alone !== undefined,
     people: headcount, consent: readConsent(text), action, target, pick, asks, asksAllergens: asks ? mentioned : [], cannot,
     approves: tokens.length > 0 && tokens.length <= 6 && !all.includes("?") && tokens.every((w) => SOFT_YES.has(w)) && tokens.some((w) => !/^(it|this|that|i|is|one|so|very|really|look|looks|seems|sounds)$/.test(w)),
     delegates: has(/\b(surprise me|you (?:pick|choose|decide)|your (?:choice|pick|call)|(?:what|which|whats|what's)\b.{0,16}\b(?:recommend|suggest|good|best|popular|nice)|recommend|suggest|anything (?:is fine|works|goes|you like|will do)|whatever (?:you|is))\b/),
@@ -284,6 +294,7 @@ export function understand(message: string): Understood {
 function readQuestion(all: string): Understood["asks"] {
   if (/\b(how (long|soon|much (more )?time)|when (will|does|can)|what time|\beta\b|kitni der|kab tak|kab aa\p{L}*)\b/u.test(all)) return "time";
   if (/\b(how much|what'?s the (total|price|cost|damage)|what (does|will|would) (it|this|that) cost|total kitna|kitna (hua|hoga)|kitne (ka|ke|paise))\b/.test(all)) return "price";
+  if (/\b(is|are|will) (it|this|that|these|they|both) (be )?(ok|okay|safe|fine|allowed|suitable|all ?right|good) (for|to eat|with my)\b|\bcan (i|we|he|she) (eat|have) (it|this|that|these)\b(?! (has|have|is|are|can|gets|comes))/.test(all)) return "safe";
   if (/\b(which|what) (restaurant|place)\b.*\b(is|from|this|it)\b|\bwhere (is|are|does|do) (it|this|that|they|these|the food)\b.*\bfrom\b|\bis (it|this|that|this place|the place|the restaurant|that place) (any )?(good|nice|tasty|clean|ok|okay|rated|well rated)\b/.test(all)) return "place";
   if (/\b(calorie|calories|kcal|nutrition|how (big|many (pieces|people|calories))|serves? how|halal|organic|preservatives?|portion size)\b/.test(all) && /\?|^ (how|is|are|does|do|what)\b/.test(all)) return "unlabelled";
   if (/\bwhat'?s in (it|this|that|them|the (?!cart))|\bwhat (is|are) in (it|this|that|the (?!cart))|\bingredients?\b|\bany \p{L}+ in (it|this|that|them)\b|\bkya hai (isme|ismein|usme)\b|\b(isme|ismein) kya\b/u.test(all)) return "label";
@@ -307,15 +318,15 @@ export const setsLimits = (u: Understood) => u.budget !== null || u.maxEta !== n
 /** "Change it to chicken and make it 2" is two edits. Returns each one, or the whole message when there is only one. */
 export function splitEdits(message: string): string[] {
   const VERB = "(?:make|change|set|swap|switch|replace|remove|delete|drop|take (?:out|off|away)|chuck|ditch|get rid of|add|get|give me|order|hata(?:o| do))";
-  const parts = message.split(new RegExp(`\\s*(?:[,.;]|\\b(?:and|then|also|but|plus|aur)\\b)[\\s,]*(?=(?:(?:then|also|please|just|and|can you|could you) )*${VERB}\\b)`, "i")).map((p) => p.trim()).filter(Boolean);
+  const parts = message.split(new RegExp(`\\s*(?:[,.;]|\\b(?:and|then|also|but|plus|aur)\\b)[\\s,]*(?=(?:(?:then|also|please|just|and|can you|could you|oh|so) )*(?:${VERB}|(?:is|are|does|how|when|which) (?:it|this|that|they|the|much|long|restaurant))\\b)`, "i")).map((p) => p.trim()).filter(Boolean);
   const edits = (parts.length > 1 ? parts : [message]).flatMap((p) => {
     const both = /^(.*?\b(?:remove|delete|drop|take (?:out|off|away)|chuck|ditch|get rid of)\b)\s+(.+?)\s+(?:and|aur|&)\s+(.+)$/i.exec(p); // "remove the dosa and the vada"
     if (both && readWants(both[2]!.toLowerCase()).length === 1 && readWants(both[3]!.toLowerCase()).length === 1) return [`${both[1]} ${both[2]}`, `${both[1]} ${both[3]}`];
     const two = new RegExp(`^((?:make|change|set) .+?(?:${NUM})) (?:and|aur|&) ((?:the )?[a-z ]+? (?:to )?(?:${NUM}))$`, "i").exec(p); // "make the dosa 2 and the idli 3"
     return two ? [two[1]!, `make ${two[2]}`] : [p];
   });
-  const EDITS = ["quantity", "more", "swap", "remove", "add"];
+  const EDITS = ["quantity", "more", "swap", "remove", "add"]; // a question can come along: "make it 3, and is it vegan?"
   const read = edits.map((text) => ({ text, u: understand(text) }));
-  const acts = read.filter(({ u }) => EDITS.includes(u.action) || (u.action === "order" && (u.cuisine !== null || u.wants.some((w) => isDish(w.query))))).map(({ text }) => text); // "... and get something sweet"
+  const acts = read.filter(({ u }) => EDITS.includes(u.action) || u.action === "question" || (u.action === "order" && (u.cuisine !== null || u.wants.some((w) => isDish(w.query))))).map(({ text }) => text); // "... and get something sweet"
   return acts.length > 1 && read.some(({ u }) => EDITS.includes(u.action)) ? acts.map((p, i) => (i ? p.replace(/\binstead\b/i, "") : p)) : [message];
 }

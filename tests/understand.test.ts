@@ -57,7 +57,7 @@ describe("follow-ups", () => {
     ["no, butter chicken", { corrects: true }], ["make it a large", { size: "Large" }], ["keep it under 250", { budget: 250, wants: [] }], ["cheapest thing on the menu", { action: "order", superlative: true }],
   ])("%s", (text, expected) => expect(understand(text)).toMatchObject(expected));
   it.each([
-    ["how long will it take?", "time"], ["how much is it?", "price"], ["kitna hua?", "price"], ["which restaurant is this from?", "place"], ["is it gluten free?", "label"], ["any sesame in it?", "label"], ["how many calories?", "unlabelled"],
+    ["how long will it take?", "time"], ["how much is it?", "price"], ["kitna hua?", "price"], ["which restaurant is this from?", "place"], ["is it gluten free?", "label"], ["any sesame in it?", "label"], ["is this okay for me?", "safe"], ["can I eat this?", "safe"], ["what can I eat that has no dairy and gets here in under 40 minutes?", null], ["how many calories?", "unlabelled"],
     ["can I get a dosa?", null], ["what do you recommend?", null], ["do you have pani puri?", null],
   ])("%s asks about %s", (text, asks) => expect(understand(text).asks).toBe(asks));
   it.each([
@@ -72,6 +72,13 @@ describe("what to leave out", () => {
     ["I can't have paneer", [], ["dairy"], undefined], ["no peanuts masala dosa please", [], ["peanut"], "masala dosa"], ["does it have nuts? I'm allergic", [], ["peanut", "tree_nut"], undefined], ["is it gluten free?", [], [], undefined],
     ["not spicy noodles", [], [], "noodle"], ["no worries", [], [], undefined],
   ])("%s", (text, exclude, avoid, want) => { const u = understand(text); expect([u.exclude, u.avoid, u.wants[0]?.query]).toEqual([exclude, avoid, want]); });
+  it("gives each dish its own diet when they differ", () => {
+    const u = understand("2 veg biryani 1 egg biryani");
+    expect(u.diet).toBeNull(); expect(u.wants).toMatchObject([{ query: "biryani", quantity: 2, veg: true }, { query: "egg biryani", quantity: 1 }]);
+    expect(understand("I'm veg, get me a biryani and an egg roll").diet).toBe("veg"); // about the person, so it covers everything
+  });
+  it.each(["butter chicken for my friend", "my friend is joining, so one more", "that's a lot of money. cheaper?", "food for a toddler, nothing spicy"])("doesn't look for a dish called friend, joining, money or toddler: %s", (text) =>
+    expect(understand(text).wants.map((w) => w.query).filter((q) => q !== "butter chicken")).toEqual([]));
   it("says what it can't do instead of searching for it", () => {
     expect(understand("butter chicken, extra gravy")).toMatchObject({ cannot: ["kitchen"], wants: [{ query: "butter chicken" }] });
     expect(understand("biryani at 8 pm")).toMatchObject({ cannot: ["schedule"], wants: [{ query: "biryani", quantity: null }] });

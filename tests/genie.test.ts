@@ -154,6 +154,26 @@ describe("changing an order", () => {
     expect(r.text).toMatch(/I don't know "flibbertigibbet" as a dish here/); expect(items(r)).toEqual(["1 Pav Bhaji", "2 Pani Puri"]);
   });
 
+  it("prefers the dish with veg in its name when that was said", async () => {
+    const { say } = await chat({ diet: "nonveg", city: "Hyderabad" });
+    expect(items(await say("2 veg biryani 1 egg biryani"))).toEqual(["2 Veg Dum Biryani", "1 Egg Biryani"]);
+  });
+
+  it("answers a question that comes with an edit", async () => {
+    const { say } = await chat({ diet: "veg", city: "Pune" });
+    await say("aloo paratha");
+    const r = await say("make it 3, and is it vegan?");
+    expect(items(r)).toEqual(["3 Aloo Paratha"]); expect(r.text).toMatch(/dairy/);
+  });
+
+  it("finds the spiciest dish, and quick ones for someone in a hurry", async () => {
+    const { say } = await chat({ diet: "nonveg", city: "Hyderabad" });
+    expect((await say("which dish is the spiciest you've got?")).text).toMatch(/spice 5 of 5/);
+    const { say: ask } = await chat({ diet: "nonveg", city: "Pune" });
+    const r = await ask("order me lunch, I have a meeting in 35 minutes");
+    expect(r.options!.length).toBeGreaterThan(1); for (const o of r.options!) expect(o.eta_minutes).toBeLessThanOrEqual(35);
+  });
+
   it("keeps the cart when the answer to an offer is no", async () => {
     const { say } = await chat({ diet: "veg", city: "Delhi" });
     const before = (await say("pav bhaji")).preview!;

@@ -4,7 +4,7 @@ import { isDish, isOtherFood, menuWord } from "./vocabulary";
 /** What someone wants to eat, read from one message: dishes, amounts, and dishes to leave out. */
 
 /** `query` uses the menus' own words. `or` holds dishes that would do as well. `unknown` holds words next to them that no menu uses: "lobster biryani". */
-export interface Want { query: string; quantity: number | null; or?: string[]; unknown?: string }
+export interface Want { query: string; quantity: number | null; or?: string[]; unknown?: string; /** Said as "veg biryani": has to be vegetarian, and Veg Dum Biryani is a better match than Paneer Biryani. */ veg?: boolean }
 
 const NUMBERS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, dozen: 12, couple: 2, double: 2, twice: 2, triple: 3,
@@ -48,6 +48,7 @@ export function readWants(text: string): Want[] {
   const found: Found[] = [];
   let loose: number | null = null; // "biryani, extra spicy, double"
   const parts = text.replace(/\b(gol ?gapp[ae]s?|p(?:h)?uchkas?)\b/g, "pani puri").replace(/\bcottage cheese\b/g, "paneer")
+    .replace(new RegExp(`(?<=\\p{L}{3,}) (?=(?:${NUM}) (?!of\\b)\\p{L}{3,})`, "gu"), " , ") // "2 veg biryani 1 egg biryani"
     .split(/\s*(?:[,;.!?]|\band\b|\baur\b|\bplus\b|&|\bwith\b|\balong with\b)\s*/);
   for (const part of parts) {
     const amount = new RegExp(`\\b(${NUM})\\b(?!\\s*(?:%|people|persons?))`).exec(part) ?? (/(?<!\b(?:bhej|kar|de|mangwa|bata|dikha|khila|laga)\s)\bdo\s+(?:plates?\s+)?\p{L}{4,}/u.test(part) ? ["", "2"] : null);
@@ -59,12 +60,12 @@ export function readWants(text: string): Want[] {
     const or = [...new Set(others.filter((c) => c.known.length).map((c) => c.known.join(" ")))].filter((q) => q !== query);
     // Next to a real dish, a clause without a menu word only counts if it is food or was asked for by number: "and a coke", not "and make it nice".
     const isWish = known.length > 0 || unknown.some(isOtherFood) || amount !== null || /\b(?:an?|some)\s+\p{L}+\s*$/u.test(part);
-    found.push({ query, quantity, ...(or.length ? { or } : {}), ...(known.length && unknown.length ? { unknown: unknown.join(" ") } : {}), onMenu: known.length > 0, isWish } as Found & { isWish: boolean });
+    found.push({ query, quantity, ...(or.length ? { or } : {}), ...(known.length && unknown.length ? { unknown: unknown.join(" ") } : {}), ...(known.length && /(?<!non[\s-]?)\bveg \p{L}/u.test(part) ? { veg: true } : {}), onMenu: known.length > 0, isWish } as Found & { isWish: boolean });
   }
   // "Chicken and egg biryani": the first word borrows the dish from the next one.
   const borrow = (query: string, from: string | undefined) => {
-    const joined = `${query} ${from?.split(" ").at(-1)}`;
-    return from?.includes(" ") && !query.includes(" ") && isDish(joined) ? joined : query;
+    const last = from?.split(" ").at(-1), joined = `${query} ${last}`;
+    return from?.includes(" ") && last !== query && !query.includes(" ") && isDish(joined) ? joined : query;
   };
   found.forEach((w, i) => {
     if (!w.onMenu) return;

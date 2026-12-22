@@ -1,5 +1,5 @@
 import type { User } from "../domain/types";
-import { isKindOf, words, type DishCard, type SortBy } from "../domain/catalog";
+import { isKindOf, ORDER, words, type DishCard, type SortBy } from "../domain/catalog";
 import type { CartView } from "../domain/cart";
 import type { ToolSession } from "./session";
 import type { FoundRestaurant, GenieEvent, GenieState, Option } from "./types";
@@ -22,18 +22,18 @@ export const listItems = (cart: CartView) => cart.items.map((i) => `${i.quantity
 export const listOptions = (options: Option[]) => options.map((o) => o.name).join(", ");
 
 /** Words the person didn't say: "masala dosa" should find Masala Dosa (Large) before Mysore Masala Dosa, unless they asked for a size. */
-export const surplus = (name: string, query: string, size: Understood["size"] = null) =>
-  (query ? (words(query).length > 1 ? 1 : 0.2) * (words(baseName(name)).length - words(query).length) + (name.endsWith(")") ? 0.2 : 0) : 0) - (size && name.endsWith(`(${size})`) ? 3 : 0);
+export const surplus = (name: string, query: string, size: Understood["size"] = null, veg = false) =>
+  (query ? (words(query).length > 1 ? 1 : 0.2) * (words(baseName(name)).length - words(query).length) + (name.endsWith(")") ? 0.2 : 0) : 0) - (size && name.endsWith(`(${size})`) ? 3 : 0) - (veg && /\bveg\b/i.test(name) ? 2 : 0);
 
 export const toOption = (r: Pick<FoundRestaurant, "id" | "name">, d: DishCard, quantity: number): Option => ({
   dish_id: d.id, name: d.name, price: d.price, eta_minutes: d.eta_minutes, spice_level: d.spice_level, veg_type: d.veg_type, allergens: d.allergens, restaurant_id: r.id, restaurant: r.name, quantity,
 });
 
 /** Highest rated first unless asked otherwise, but the dish that was named beats a longer name, and the usual budget beats going over it. */
-export function rank(restaurants: FoundRestaurant[], query: string, budget: number | null, quantity: number, sort: SortBy | null = null, size: Understood["size"] = null): Option[] {
+export function rank(restaurants: FoundRestaurant[], query: string, budget: number | null, quantity: number, sort: SortBy | null = null, size: Understood["size"] = null, veg = false): Option[] {
   const cost = (d: DishCard) => (budget !== null && d.price * quantity > budget ? 1 : 0);
-  const asked = (a: DishCard, b: DishCard) => (sort === "price_low" ? a.price - b.price : sort === "price_high" ? b.price - a.price : sort === "eta" ? a.eta_minutes - b.eta_minutes : 0);
-  const score = (r: FoundRestaurant, d: DishCard) => d.rating * 2 + r.rating - surplus(d.name, query, size);
+  const asked = (a: DishCard, b: DishCard) => (sort && sort !== "rating" ? ORDER[sort](a, b) : 0);
+  const score = (r: FoundRestaurant, d: DishCard) => d.rating * 2 + r.rating - surplus(d.name, query, size, veg);
   return restaurants.flatMap((r) => r.matching_dishes.map((d) => ({ r, d })))
     .sort((a, b) => asked(a.d, b.d) || cost(a.d) - cost(b.d) || score(b.r, b.d) - score(a.r, a.d) || a.d.eta_minutes - b.d.eta_minutes)
     .map(({ r, d }) => toOption(r, d, quantity));
@@ -61,7 +61,7 @@ export async function menuOf({ tools, u, menus }: Turn, restaurantId: string): P
   }
   return menus.get(restaurantId)!;
 }
-export async function onMenu(turn: Turn, restaurantId: string, query: string): Promise<DishCard | null> {
-  const hits = (await menuOf(turn, restaurantId)).filter((d) => isKindOf(d.name, query));
-  return hits.sort((a, b) => surplus(a.name, query, turn.u.size) - surplus(b.name, query, turn.u.size))[0] ?? null;
+export async function onMenu(turn: Turn, restaurantId: string, query: string, veg = false): Promise<DishCard | null> {
+  const hits = (await menuOf(turn, restaurantId)).filter((d) => isKindOf(d.name, query) && (!veg || d.veg_type === "veg"));
+  return hits.sort((a, b) => surplus(a.name, query, turn.u.size, veg) - surplus(b.name, query, turn.u.size, veg))[0] ?? null;
 }

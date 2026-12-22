@@ -87,7 +87,7 @@ export async function swap(turn: Turn, say: Say): Promise<string> {
     && (u.compare !== "milder" || d.spice_level < line.spice_level) && (u.compare !== "hotter" || d.spice_level > line.spice_level) && (u.compare !== "cheaper" || d.price < line.price)
     && (u.spice !== "mild" || d.spice_level <= 1) && (u.spice !== "hot" || d.spice_level >= 3);
   const menu = await menuOf(turn, cart.restaurant!.id);
-  const [next] = menu.filter(fits).sort((a, b) => (wanted ? surplus(a.name, wanted, u.size) - surplus(b.name, wanted, u.size) : 0) || kinship(line, b) - kinship(line, a));
+  const [next] = menu.filter(fits).sort((a, b) => (wanted ? surplus(a.name, wanted, u.size, want?.veg) - surplus(b.name, wanted, u.size, want?.veg) : 0) || kinship(line, b) - kinship(line, a));
   if (!next && u.size && !wanted) return say(`${cart.restaurant!.name} doesn't list a ${u.size.toLowerCase()} ${baseName(line.name)}, so I kept this one.`, `${cart.restaurant!.name} mein ${u.size} ${baseName(line.name)} nahi hai, toh yahi rehne diya.`);
   if (!next) return lookElsewhere(turn, line, wanted, goal, quantity, say);
 
@@ -145,6 +145,7 @@ export async function refit(turn: Turn, say: Say): Promise<string> {
   const wrong = mine.find((i) => (u.spice === "hot" && i.spice_level < 3) || (u.spice === "mild" && i.spice_level > 1)
     || (u.diet && u.diet !== "nonveg" && i.veg_type !== "veg" && !(u.diet === "eggetarian" && i.veg_type === "egg")) || (u.size && !i.name.endsWith(`(${u.size})`)));
   const tooMuch = state.budget !== null && cart.total > state.budget, tooSlow = state.maxEta !== null && (cart.eta_minutes ?? 0) > state.maxEta;
+  if (!wrong && !tooMuch && !tooSlow && u.size) return say(`This is already the ${u.size.toLowerCase()} one.`, `Yeh pehle se ${u.size} hai.`);
   if (!wrong && !tooMuch && !tooSlow) return u.avoid.length
     ? say(`Noted, nothing with ${u.avoid.map(label).join(" or ")}. Your order is fine as it is.`, `Theek hai, ${u.avoid.map(label).join(" aur ")} bilkul nahi. Aapka order isme pehle se fit hai.`)
     : say("Your order already fits that.", "Aapka order isme pehle se fit hai.");
@@ -189,7 +190,7 @@ function verdict(asked: string[], dishes: { name: string; allergens: string[] }[
 
 /** Answers a question about the cart, or about dishes on offer. Null when it is about neither. */
 export async function answer(turn: Turn, say: Say): Promise<string | null> {
-  const { u, cart, state, tools } = turn;
+  const { u, cart, state, tools, user } = turn;
   const about = u.wants.find((w) => isDish(w.query))?.query;
   const named = <T extends { name: string }>(list: T[]) => (about ? list.filter((d) => isKindOf(d.name, about)) : list);
   const picked = state.options[(u.pick ?? 0) - 1];
@@ -207,6 +208,11 @@ export async function answer(turn: Turn, say: Say): Promise<string | null> {
       const { data } = await tools.call("get_menu", { restaurant_id: cart.restaurant!.id, only_orderable: true });
       const dish = (data.dishes as DishCard[] | undefined)?.find((d) => d.id === lines[0]!.dish_id);
       return say(`It's from ${data.restaurant.name}, a ${data.restaurant.cuisine} place rated ${data.restaurant.rating}, ${data.restaurant.distance_km} km away.${dish ? ` The dish itself is rated ${dish.rating}.` : ""}`, `${data.restaurant.name} se hai, ${data.restaurant.cuisine}, rating ${data.restaurant.rating}, ${data.restaurant.distance_km} km door.${dish ? ` Dish ki rating ${dish.rating} hai.` : ""}`);
+    }
+    case "safe": {
+      const mine = [...new Set([...user.allergens, ...state.avoid])];
+      const ok = say(`It fits your ${{ veg: "vegetarian", jain: "Jain", eggetarian: "eggetarian", nonveg: "" }[state.diet ?? user.diet]} diet.`.replace("  ", " "), "Aapki diet ke hisaab se theek hai.");
+      return `${mine.length ? verdict(mine, lines, say) : ""}${ok} ${lines.map((i) => facts(i, say)).join(" ")}`;
     }
     case "unlabelled": return `${say("The menus don't say that. Here is what they do say.", "Menu mein yeh nahi likha. Jo likha hai woh yeh hai.")} ${lines.map((i) => facts(i, say)).join(" ")}`;
     default: return `${verdict(u.asksAllergens, lines, say)}${lines.map((i) => facts(i, say)).join(" ")}`;

@@ -5,7 +5,7 @@ import { distanceKm, travelMinutes } from "./places";
 import { sanitizeDescription } from "./sanitize";
 import { CUISINES, type Diet, type Dish, type Eater, type Restaurant, type User } from "./types";
 
-export const SORTS = ["rating", "price_low", "price_high", "eta"] as const;
+export const SORTS = ["rating", "price_low", "price_high", "eta", "spice_high", "spice_low"] as const;
 export type SortBy = (typeof SORTS)[number];
 
 export interface SearchFilters {
@@ -45,16 +45,24 @@ export function restaurantCard(r: Restaurant, user: Pick<User, "lat" | "lng">) {
 const STOP = new Set(
   "a an the some any something anything food foods dish dishes meal item items order get me i want please for of with and in from restaurant restaurants place near good best nice tasty veg vegetarian nonveg non jain spicy mild light".split(" "),
 );
+/** Every search splits the same few hundred dish names again, so the results are kept. Bounded, because messages end up in here too. */
+function remember<T>(read: (text: string) => T): (text: string) => T {
+  const known = new Map<string, T>();
+  return (text) => {
+    if (!known.has(text)) { if (known.size >= 5000) known.clear(); known.set(text, read(text)); }
+    return known.get(text)!;
+  };
+}
 /** "2 Paneer Biryanis" -> ["2", "paneer", "biryani"] */
-export const words = (text: string) =>
-  text.toLowerCase().normalize("NFKC").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/(?<!s)s$/, "") : w));
+export const words = remember((text): readonly string[] =>
+  text.toLowerCase().normalize("NFKC").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/(?<!s)s$/, "") : w)));
 
 /** What a dish is where its name doesn't say so: someone asking for "mutton" or "a curry" is happy with Rogan Josh. */
 const ALSO_IS: Record<string, string> = {
   "rogan josh": "mutton curry", "butter chicken": "curry", "kadai paneer": "curry", "paneer butter masala": "curry", "crab masala": "curry",
   "masala dosa": "aloo", "mysore masala dosa": "aloo", "vada pav": "aloo", "chicken kathi roll": "wrap",
 };
-export const dishWords = (name: string) => [...words(name), ...words(ALSO_IS[name.toLowerCase().replace(/ \(.*/, "")] ?? "")];
+export const dishWords = remember((name): readonly string[] => [...words(name), ...words(ALSO_IS[name.toLowerCase().replace(/ \(.*/, "")] ?? "")]);
 /** Does the dish have every word of the phrase? */
 export const isKindOf = (name: string, phrase: string) => { const has = dishWords(name); return words(phrase).every((w) => has.includes(w)); };
 const isExcluded = (name: string, exclude: string[] = []) => exclude.some((phrase) => words(phrase).length > 0 && isKindOf(name, phrase));
@@ -69,9 +77,10 @@ export function matchCuisine(input: string): string | null {
 
 const byAppeal = (a: Pick<Dish, "rating" | "prep_minutes" | "price">, b: typeof a) => b.rating - a.rating || a.prep_minutes - b.prep_minutes || a.price - b.price;
 
-const ORDER: Record<SortBy, (a: DishCard, b: DishCard) => number> = {
+export const ORDER: Record<SortBy, (a: DishCard, b: DishCard) => number> = {
   rating: (a, b) => b.rating - a.rating, price_low: (a, b) => a.price - b.price,
   price_high: (a, b) => b.price - a.price, eta: (a, b) => a.eta_minutes - b.eta_minutes,
+  spice_high: (a, b) => b.spice_level - a.spice_level, spice_low: (a, b) => a.spice_level - b.spice_level,
 };
 
 export async function search(sql: Sql, user: User, f: SearchFilters) {
