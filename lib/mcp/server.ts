@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Db, Sql } from "../db";
 import { addToCart, readCart, setQuantity } from "../domain/cart";
 import { getMenu, search, SORTS } from "../domain/catalog";
+import { normaliseDiet } from "../domain/guardrails";
 import { STATUSES } from "../domain/lifecycle";
 import { cancelOrder, orderHistory, placeOrder, previewOrder, trackOrder } from "../domain/orders";
 import { CUISINES, DIETS, type User } from "../domain/types";
@@ -52,18 +53,36 @@ const order = {
 
 const avoid_allergens = z.array(z.string()).max(20).optional().describe("Extra allergens stated in this request, for example [\"peanut\"]. Added to the profile's.");
 const diet = z.enum(DIETS).optional().describe("Only to be stricter than the profile for this request");
+const exclude = z.array(z.string().max(60)).max(20).optional().describe("Dishes the user doesn't feel like, for example [\"biryani\"]. For allergies use avoid_allergens.");
 const dish_id = z.string().describe("Dish id such as D0001");
 const order_id = z.string().optional().describe("Order id such as ORD-1A2B3C4D. Leave out for the latest order.");
 
-/** Models and scripts often guess camelCase or a near-synonym; accept those instead of failing the call. */
-const ARGUMENT_ALIASES: Record<string, string> = { qty: "quantity", confirmation: "confirmation_id", second_confirmation_id: "confirmation_id", max_eta: "max_eta_minutes", max_budget: "max_total" };
+/**
+ * Models and scripts often guess camelCase or a near-synonym. Accept those: an unknown argument is ignored by the
+ * protocol, and an allergy that is quietly ignored is the worst way for a call to go wrong.
+ */
+const ARGUMENT_ALIASES: Record<string, string> = { qty: "quantity", confirmation: "confirmation_id", second_confirmation_id: "confirmation_id", max_eta: "max_eta_minutes", max_budget: "max_total",
+  max_delivery_time: "max_eta_minutes", max_delivery_minutes: "max_eta_minutes", max_time: "max_eta_minutes", eta: "max_eta_minutes", price_max: "max_price", price_min: "min_price", rating: "min_rating",
+  q: "query", search: "query", dish: "query", dish_name: "query", sort: "sort_by", cuisine_type: "cuisine", spice_max: "max_spice", spice_min: "min_spice", count: "quantity", restaurant: "restaurant_id",
+};
+const NUMERIC = new Set(["quantity", "max_total", "max_price", "min_price", "min_rating", "max_eta_minutes", "min_spice", "max_spice", "limit"]);
+const LISTS = new Set(["avoid_allergens", "exclude"]);
+const asList = (value: unknown) => (Array.isArray(value) ? value : typeof value === "string" ? value.split(/[,;]/) : [value]).map((v) => (typeof v === "string" ? v.trim() : v)).filter((v) => v !== "");
 const ID_FOR: Record<string, string> = { get_menu: "restaurant_id", add_to_cart: "dish_id", update_cart: "dish_id", place_order: "confirmation_id", track_order: "order_id", cancel_order: "order_id" };
 export function normaliseArguments(tool: string, args: Record<string, unknown>) {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(args)) {
     const snake = key.replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase();
-    const name = snake === "id" ? ID_FOR[tool] ?? snake : ARGUMENT_ALIASES[snake] ?? snake;
-    if (value !== null) out[name] ??= value;
+    if (value === null || value === undefined) continue;
+    if (/^(is_)?(veg|vegetarian|jain)(_only)?$|^only_veg$/.test(snake)) { if (value === true || value === "true") out.diet ??= snake.includes("jain") ? "jain" : "veg"; continue; }
+    const name = snake === "id" ? ID_FOR[tool] ?? snake : /allerg|^avoid$/.test(snake) ? "avoid_allergens" : /^(max_)?budget$/.test(snake) ? (tool === "search_restaurants" ? "max_price" : "max_total") : snake === "restaurant" && tool === "search_restaurants" ? "query" : ARGUMENT_ALIASES[snake] ?? snake;
+    if (LISTS.has(name)) out[name] = [...asList(out[name] ?? []), ...asList(value)];
+    else if (NUMERIC.has(name) && typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) out[name] ??= Number(value);
+    else out[name] ??= value;
+  }
+  if (typeof out.diet === "string") {
+    if (/vegan/i.test(out.diet)) out.avoid_allergens = [...asList(out.avoid_allergens ?? []), "dairy", "egg"];
+    out.diet = /vegan/i.test(out.diet) ? "veg" : normaliseDiet(out.diet) ?? out.diet;
   }
   return out;
 }
@@ -97,7 +116,7 @@ export function createMcpServer(db: Db, user: User) {
     {
       query: z.string().max(120).optional().describe("Dish or restaurant name, for example \"chicken biryani\""),
       cuisine: z.string().max(40).optional().describe(`One of: ${CUISINES.join(", ")}`),
-      diet, avoid_allergens,
+      diet, avoid_allergens, exclude,
       max_price: z.number().positive().optional().describe("Most rupees per dish"), min_price: z.number().min(0).optional(),
       min_rating: z.number().min(0).max(5).optional().describe("Lowest restaurant rating"),
       max_eta_minutes: z.number().positive().optional().describe("Longest wait, preparation plus travel"),
@@ -111,7 +130,7 @@ export function createMcpServer(db: Db, user: User) {
     }, read, (sql, args) => search(sql, user, args));
 
   tool("get_menu", "Get menu", "All dishes of one restaurant. Each says whether this user can order it (can_order) and why not.",
-    { restaurant_id: z.string().describe("Restaurant id such as R001"), avoid_allergens, diet, only_orderable: z.boolean().optional() },
+    { restaurant_id: z.string().describe("Restaurant id such as R001"), avoid_allergens, diet, exclude, only_orderable: z.boolean().optional() },
     { restaurant, dishes: z.array(dish), orderable_count: count }, read,
     (sql, args) => getMenu(sql, user, args.restaurant_id, args));
 

@@ -45,6 +45,31 @@ describe("contract", () => {
     expect((await call("cancel_order", { order_id: order.data.order_id })).code).toBe("NOT_CANCELLABLE");
   });
 
+  it.each(["allergens", "allergies", "exclude_allergens", "avoidAllergens", "allergensToAvoid", "avoid"])("treats %s as allergens to avoid instead of ignoring it", async (key) => {
+    const { call } = await connect({ diet: "veg", city: "Bengaluru" });
+    const { data } = await call("search_restaurants", { query: "lemon rice" });
+    const lemonRice = data.restaurants[0].matching_dishes[0].id;
+    expect((await call("add_to_cart", { dish_id: lemonRice, [key]: ["Peanuts"] })).code).toBe("ALLERGEN");
+    expect((await call("add_to_cart", { dish_id: lemonRice, [key]: "soy, peanut" })).code).toBe("ALLERGEN");
+  });
+
+  it("accepts numbers as text, other words for a diet, and near-synonyms", async () => {
+    const { call } = await connect({ diet: "nonveg", city: "Bengaluru" });
+    const dishes = async (args: Record<string, unknown>) => (await call("search_restaurants", { limit: 20, ...args })).data.restaurants.flatMap((r: any) => r.matching_dishes);
+    for (const args of [{ diet: "Vegetarian" }, { veg_only: true }, { diet: "vegan" }]) for (const d of await dishes(args)) expect(d.veg_type).toBe("veg");
+    for (const d of await dishes({ diet: "vegan" })) expect(d.allergens).not.toContain("dairy");
+    for (const d of await dishes({ budget: "250", max_delivery_time: "40" })) { expect(d.price).toBeLessThanOrEqual(250); expect(d.eta_minutes).toBeLessThanOrEqual(40); }
+    expect((await call("add_to_cart", { dish_id: "D0001", quantity: "2" })).data.items[0].quantity).toBe(2);
+    expect((await call("add_to_cart", { dish_id: "D0001", quantity: "two" })).ok).toBe(false);
+  });
+
+  it("leaves out dishes named in exclude, whatever their name says", async () => {
+    const { call } = await connect({ diet: "nonveg", city: "Pune" });
+    const names = async (args: Record<string, unknown>) => (await call("search_restaurants", { query: "curry", limit: 20, ...args })).data.restaurants.flatMap((r: any) => r.matching_dishes.map((d: any) => d.name));
+    expect((await names({})).join()).toMatch(/Rogan Josh/);
+    expect((await names({ exclude: ["mutton"] })).join()).not.toMatch(/Rogan Josh/); // the name doesn't say mutton
+  });
+
   it("accepts camelCase arguments", async () => {
     const { call } = await connect({ city: "Bengaluru" });
     expect((await call("add_to_cart", { dishId: "d0001", qty: 2 })).data.item_count).toBe(2);

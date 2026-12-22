@@ -9,7 +9,7 @@ export const SORTS = ["rating", "price_low", "price_high", "eta"] as const;
 export type SortBy = (typeof SORTS)[number];
 
 export interface SearchFilters {
-  query?: string; cuisine?: string; diet?: Diet; avoid_allergens?: string[];
+  query?: string; cuisine?: string; diet?: Diet; avoid_allergens?: string[]; exclude?: string[];
   max_price?: number; min_price?: number; min_rating?: number; max_eta_minutes?: number;
   min_spice?: number; max_spice?: number; include_closed?: boolean; sort_by?: SortBy; limit?: number;
 }
@@ -48,6 +48,17 @@ const STOP = new Set(
 /** "2 Paneer Biryanis" -> ["2", "paneer", "biryani"] */
 export const words = (text: string) =>
   text.toLowerCase().normalize("NFKC").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/(?<!s)s$/, "") : w));
+
+/** What a dish is where its name doesn't say so: someone asking for "mutton" or "a curry" is happy with Rogan Josh. */
+const ALSO_IS: Record<string, string> = {
+  "rogan josh": "mutton curry", "butter chicken": "curry", "kadai paneer": "curry", "paneer butter masala": "curry", "crab masala": "curry",
+  "masala dosa": "aloo", "mysore masala dosa": "aloo", "vada pav": "aloo", "chicken kathi roll": "wrap",
+};
+export const dishWords = (name: string) => [...words(name), ...words(ALSO_IS[name.toLowerCase().replace(/ \(.*/, "")] ?? "")];
+/** Does the dish have every word of the phrase? */
+export const isKindOf = (name: string, phrase: string) => { const has = dishWords(name); return words(phrase).every((w) => has.includes(w)); };
+const isExcluded = (name: string, exclude: string[] = []) => exclude.some((phrase) => words(phrase).length > 0 && isKindOf(name, phrase));
+
 const searchWords = (text: string) => words(text).filter((w) => !STOP.has(w));
 
 export function matchCuisine(input: string): string | null {
@@ -84,7 +95,7 @@ export async function search(sql: Sql, user: User, f: SearchFilters) {
   const at = restaurants.find((r) => query.length > 3 && words(r.name).every((w) => query.includes(w)));
   const dishQuery = [...query];
   if (at) for (const w of words(at.name)) dishQuery.splice(dishQuery.lastIndexOf(w), 1); // once each, so "masala dosa Dosa Point 35" keeps its dosa
-  const dishMatches = (d: Dish, r: Restaurant) => !query.length || (at ? at.id === r.id && hasAll(d.name, dishQuery) : has(`${d.name} ${r.cuisine}`));
+  const dishMatches = (d: Dish, r: Restaurant) => !query.length || (at ? at.id === r.id && isKindOf(d.name, dishQuery.join(" ")) : has(`${dishWords(d.name).join(" ")} ${r.cuisine}`));
   const anyDish = new Map(restaurants.map((r) => [r.id, r]));
   const dishHit = dishes.some((d) => dishMatches(d, anyDish.get(d.restaurant_id)!));
   const nameMatches = (r: Restaurant) => query.length > 0 && (query.length > 1 || !dishHit) && has(r.name);
@@ -97,7 +108,7 @@ export async function search(sql: Sql, user: User, f: SearchFilters) {
     const named = nameMatches(r);
     const matching: DishCard[] = [];
     for (const d of dishes) {
-      if (d.restaurant_id !== r.id || !(named || dishMatches(d, r))) continue;
+      if (d.restaurant_id !== r.id || !(named || dishMatches(d, r)) || isExcluded(d.name, f.exclude)) continue;
       if (f.min_price !== undefined && d.price < f.min_price) continue;
       if (!r.is_open) { hidden.closed++; if (!f.include_closed) continue; }
       const block = checkDish(d, r, eater, user.city).find((b) => b.code !== "RESTAURANT_CLOSED");
@@ -141,12 +152,12 @@ export async function getDish(sql: Sql, id: string): Promise<{ dish: Dish; resta
   return { dish, restaurant: await getRestaurant(sql, dish.restaurant_id) };
 }
 
-export async function getMenu(sql: Sql, user: User, restaurantId: string, f: { avoid_allergens?: string[]; diet?: Diet; only_orderable?: boolean } = {}) {
+export async function getMenu(sql: Sql, user: User, restaurantId: string, f: { avoid_allergens?: string[]; diet?: Diet; exclude?: string[]; only_orderable?: boolean } = {}) {
   const r = await getRestaurant(sql, restaurantId);
   const dishes = await sql.query<Dish>("SELECT * FROM dishes WHERE restaurant_id = $1 ORDER BY id", [r.id]);
   const eater = eaterFor(user, f);
   const card = restaurantCard(r, user);
-  const cards = dishes.sort(byAppeal).map((d) => dishCard(d, card.travel_minutes, checkDish(d, r, eater, user.city)));
+  const cards = dishes.filter((d) => !isExcluded(d.name, f.exclude)).sort(byAppeal).map((d) => dishCard(d, card.travel_minutes, checkDish(d, r, eater, user.city)));
   const orderable = cards.filter((d) => d.can_order);
   return {
     restaurant: card,

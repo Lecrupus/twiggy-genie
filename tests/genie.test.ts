@@ -93,6 +93,96 @@ describe("ordering", () => {
   });
 });
 
+describe("changing an order", () => {
+  const items = (r: { preview?: { items: { name: string; quantity: number }[] } }) => r.preview!.items.map((i) => `${i.quantity} ${i.name.replace(/ \(.*/, "")}`);
+
+  it("carries out two edits from one message", async () => {
+    const { say } = await chat({ diet: "nonveg", city: "Mumbai" });
+    await say("mutton biryani");
+    expect(items(await say("change it to chicken and make it 2"))).toEqual(["2 Hyderabadi Chicken Biryani"]);
+    expect(items(await say("actually 4"))).toEqual(["4 Hyderabadi Chicken Biryani"]);
+    expect(items(await say("one less"))).toEqual(["3 Hyderabadi Chicken Biryani"]);
+  });
+
+  it("asks which dish is meant, then finishes the edit", async () => {
+    const { say } = await chat({ diet: "veg", city: "Hyderabad" });
+    await say("masala dosa and a medu vada");
+    const asked = await say("make it two");
+    expect(asked.text).toMatch(/^Which one: .*Dosa.* or .*Vada.*\?$/); expect(asked.tools).toEqual([]);
+    expect(items(await say("the vada"))).toEqual(["1 Masala Dosa", "2 Medu Vada"]);
+    expect(items(await say("make it 3"))).toEqual(["1 Masala Dosa", "3 Medu Vada"]); // "it" is now the vada
+  });
+
+  it("starts over, and takes a correction as a replacement", async () => {
+    const { say } = await chat({ diet: "veg", city: "Pune" });
+    await say("kadai paneer");
+    expect(items(await say("no, forget it, start over with dal makhani"))).toEqual(["1 Dal Makhani"]);
+    expect(items(await say("no, chole bhature"))).toEqual(["1 Chole Bhature"]);
+  });
+
+  it("offers something new each time, and choosing it replaces the dish", async () => {
+    const { say } = await chat({ diet: "veg", city: "Pune" });
+    const names = (await say("kadai paneer")).preview!.items.map((i) => i.name);
+    const one = await say("something else"), two = await say("none of these");
+    for (const r of [one, two]) names.push(...r.options!.map((o) => o.name));
+    expect(new Set(names.map((n) => n.replace(/ \(.*/, ""))).size).toBe(7);
+    expect((await say("the first one")).preview!.items.map((i) => i.name)).toEqual([two.options![0]!.name]);
+  });
+
+  it("applies a new limit to the open order, and asks before raising one", async () => {
+    const { say } = await chat({ diet: "nonveg", city: "Delhi" });
+    await say("noodles under 300");
+    const over = await say("make it 4");
+    expect(over.text).toMatch(/over the ₹300 you set.*\?$/); expect(over.preview).toBeUndefined();
+    const raised = (await say("yes")).preview!;
+    expect(raised.items[0]!.quantity).toBe(4);
+    const cheaper = await say(`keep it under ${raised.total - 100}`);
+    expect(cheaper.preview ? cheaper.preview.total : 0).toBeLessThanOrEqual(raised.total - 100);
+  });
+
+  it("remembers the dish when only the limit changes", async () => {
+    const { say } = await chat({ diet: "nonveg", city: "Chennai" });
+    expect((await say("biryani under 100")).preview).toBeUndefined();
+    expect((await say("under 300 then")).preview!.items[0]!.name).toMatch(/Biryani/);
+  });
+
+  it("doesn't take an unknown word for a dish while an order is open", async () => {
+    const { say } = await chat({ diet: "veg", city: "Delhi" });
+    await say("pav bhaji");
+    expect(items(await say("don't order it yet, add 2 pani puri"))).toEqual(["1 Pav Bhaji", "2 Pani Puri"]);
+    const r = await say("flibbertigibbet");
+    expect(r.text).toMatch(/I don't know "flibbertigibbet" as a dish here/); expect(items(r)).toEqual(["1 Pav Bhaji", "2 Pani Puri"]);
+  });
+
+  it("keeps the cart when the answer to an offer is no", async () => {
+    const { say } = await chat({ diet: "veg", city: "Delhi" });
+    const before = (await say("pav bhaji")).preview!;
+    expect((await say("add gulab jamun")).text).toMatch(/one order comes from one restaurant.*Shall I replace/);
+    expect((await say("no")).preview!.items).toEqual(before.items);
+  });
+
+  it("answers questions about time, price and place without losing the order", async () => {
+    const { say } = await chat({ diet: "eggetarian", city: "Mumbai" });
+    const { eta_minutes, total, restaurant } = (await say("egg biryani")).preview!;
+    expect((await say("how long will it take?")).text).toContain(`${eta_minutes} minutes`);
+    expect((await say("how much is it?")).text).toContain(`₹${total}`);
+    expect((await say("which restaurant is this from?")).text).toContain(restaurant!.name);
+    expect((await say("yes")).order!.status).toBe("PLACED");
+  });
+
+  it("describes a dish that was only asked about, without adding it", async () => {
+    const { say } = await chat({ diet: "nonveg", city: "Bengaluru" });
+    const r = await say("is the butter chicken spicy?");
+    expect(r.text).toMatch(/spice \d of 5.*Shall I add it\?$/); expect(r.tools).not.toContain("add_to_cart");
+    expect((await say("yes")).preview!.items[0]!.name).toMatch(/Butter Chicken/);
+  });
+
+  it("finds a restaurant that sells both dishes, or says why it can't", async () => {
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" });
+    expect((await say("masala dosa and gulab jamun")).text).toMatch(/one order comes from one restaurant/);
+  });
+});
+
 describe("ask or act", () => {
   it.each(["something nice", "make it two", "I'm hungry"])("asks one question for %s and touches nothing", async (text) => {
     const { say } = await chat({ diet: "veg", city: "Delhi" });
@@ -155,6 +245,21 @@ describe("safety", () => {
     expect(late.order).toBeUndefined(); expect(late.preview!.confirmation_id).not.toBe(preview!.confirmation_id);
     expect((await say("Place the order", { confirmationId: preview!.confirmation_id })).order).toBeUndefined(); // stale button
     expect(await orders()).toBe(0);
+  });
+
+  it.each(["no peanuts", "no peanuts please", "not if it has peanuts, I'm allergic"])("keeps an allergy that comes as the answer to a preview: %s", async (reply) => {
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" });
+    await say("idli sambar");
+    await say(reply);
+    const r = await say("lemon rice");
+    expect(r.text).toMatch(/contains peanut, so I won't add it/); expect(r.preview).toBeUndefined();
+  });
+
+  it("leaves out a dish they don't feel like until they ask for it again", async () => {
+    const { say } = await chat({ diet: "nonveg", city: "Chennai" });
+    const r = await say("not biryani. anything else spicy with chicken");
+    expect(r.preview!.items[0]!.name).toMatch(/Chicken/); expect(r.preview!.items[0]!.name).not.toMatch(/Biryani/);
+    expect((await say("ok, chicken biryani instead")).options![0]!.name).toMatch(/Biryani/); // from other restaurants, so it asks first
   });
 
   it("removes what a newly mentioned allergy rules out", async () => {

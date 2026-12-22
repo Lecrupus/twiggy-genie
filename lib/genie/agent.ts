@@ -3,12 +3,13 @@ import type { Db } from "../db";
 import { readCart, type CartView } from "../domain/cart";
 import { checkEater, stricterDiet } from "../domain/guardrails";
 import { orderHistory } from "../domain/orders";
+import { isKindOf } from "../domain/catalog";
 import type { Dish, User } from "../domain/types";
 import { configuredModel, runLlm } from "./llm";
 import { runRules } from "./rules";
 import { ToolSession } from "./session";
 import { newState, type EngineName, type GenieEvent, type GenieState, type Preview } from "./types";
-import { isTooVague, understand, type Understood } from "./understand";
+import { isTooVague, setsLimits, understand, type Understood } from "./understand";
 import { rupees } from "../domain/money";
 
 interface TurnInput {
@@ -61,11 +62,16 @@ export async function runTurn(input: TurnInput) {
 
     if (isYes && waiting) await place(waiting.id);
     else if (button && !cart.items.length) speak(say("That preview is out of date and your cart is empty, so nothing was ordered.", "Woh preview purana hai aur cart khali hai, toh kuch order nahi hua."));
-    else if (button || (isYes && cart.items.length && !state.replaceWith && !state.options.length) || (u.action === "checkout" && cart.items.length)) {
+    else if (button || (isYes && cart.items.length && !state.replaceWith && !state.options.length && !state.question) || (u.action === "checkout" && cart.items.length)) {
       speak(button ? say("That preview is out of date, so I checked your cart again.", "Woh preview purana tha, toh cart dobara check kiya.") : say("Here is your order as it stands.", "Yeh raha aapka order."));
       await askToConfirm(null);
     } else if (waiting && u.consent === "no" && isPlainNo(u)) {
       speak(say("Okay, nothing is ordered. Your cart is saved. Want to change something?", "Theek hai, kuch order nahi kiya. Cart saved hai. Kuch badalna hai?"));
+    } else if (u.consent === "no" && isPlainNo(u) && (state.replaceWith || state.question || state.options.length)) { // no to an offer, not to the order
+      Object.assign(state, { replaceWith: null, question: null, options: [] });
+      if (!cart.items.length) return speak(say("No problem. What would you like instead?", "Koi baat nahi. Aur kya chahiye?"));
+      speak(say("Okay, your cart stays as it is.", "Theek hai, cart waisa hi hai."));
+      await askToConfirm(null);
     } else await converse(cart);
 
     async function place(id: string) {
@@ -79,7 +85,7 @@ export async function runTurn(input: TurnInput) {
         emit({ type: "preview", preview, again: r.data.second_confirmation_reasons });
         speak(say(`Just to be sure: ${r.data.second_confirmation_reasons.join(" ")} Do you still want it?`, `Ek baar aur pakka karna hai: ${r.data.second_confirmation_reasons.join(" ")} Phir bhi order karun?`));
       } else {
-        Object.assign(state, { budget: null, maxEta: null, options: [], replaceWith: null });
+        Object.assign(state, { budget: null, maxEta: null, exclude: [], options: [], replaceWith: null, question: null, topic: null, focus: null, seen: [] });
         const tracked = await tools.call("track_order", { order_id: r.data.order_id });
         if (tracked.ok) emit({ type: "order", order: tracked.data });
         speak(say(`Done! ${r.data.message} I'll post updates here.`, `Ho gaya! Order ${r.data.order_id}, ${rupees(r.data.total)}, lagbhag ${r.data.eta_minutes} minute. Updates yahin dunga.`));
@@ -88,6 +94,8 @@ export async function runTurn(input: TurnInput) {
 
     async function converse(before: CartView) {
       state.avoid = [...new Set([...state.avoid, ...u.avoid])];
+      const named = u.wants.flatMap((w) => [w.query, ...(w.or ?? [])]);
+      state.exclude = [...new Set([...state.exclude, ...u.exclude])].filter((x) => !named.some((n) => isKindOf(n, x))); // asking for it again lifts it
       if (u.diet && u.dietIsPersonal) state.diet = state.diet ? stricterDiet(state.diet, u.diet) : u.diet;
       if (u.budget !== null) state.budget = u.budget;
       if (u.maxEta !== null) state.maxEta = u.maxEta;
@@ -102,12 +110,14 @@ export async function runTurn(input: TurnInput) {
 
       const answersOffer = state.options.length > 0 || state.replaceWith !== null;
       const editsNothing = ["quantity", "more", "swap", "remove"].includes(u.action) && !cart.items.length && !u.wants.length;
-      const mustAsk = editsNothing || (u.action === "order" && isTooVague(u) && !cart.items.length && !answersOffer && !state.asked && !u.avoid.length);
+      const refines = state.topic !== null && (setsLimits(u) || u.compare !== null); // "under 200 then", after a biryani was too dear
+      const mustAsk = editsNothing || (u.action === "order" && isTooVague(u) && !cart.items.length && !answersOffer && !refines && !state.asked && !u.delegates && !u.cannot.length && !u.elsewhere && !u.avoid.length);
 
       const llm = input.engine === "rules" ? null : input.model ?? configuredModel();
       if (input.engine === "llm" && !llm) throw new Error("No LLM is configured: set LLM_API_KEY.");
       const offered = state.options, replace = state.replaceWith;
-      state.options = []; state.replaceWith = null; // offers are good for one reply; the engine may set new ones
+      const question = state.question;
+      state.options = []; state.replaceWith = null; state.question = null; // offers are good for one reply; the engine may set new ones
       const wasAsked = state.asked;
       // Choosing a dish that was offered as "a little more than you asked for" is a decision to spend that much.
       const chosen = offered[(u.pick ?? 0) - 1];
@@ -131,22 +141,27 @@ export async function runTurn(input: TurnInput) {
       } else await useRules();
 
       async function useRules() {
-        Object.assign(state, { options: offered, replaceWith: replace, asked: wasAsked });
+        Object.assign(state, { options: offered, replaceWith: replace, question, asked: wasAsked });
         const shown = state.options;
         const text = await runRules({ u, user, state, tools, cart, emit });
         if (state.options === shown) state.options = []; // not renewed, so they have been answered
         if (state.replaceWith === replace) state.replaceWith = null;
         if (!isTooVague(u)) state.asked = false;
+        state.seen = [...new Set(state.seen)].slice(-40);
         speak(text);
       }
 
-      // A question about the order, then back to it: the yes that follows needs a fresh preview.
-      if (u.action === "question" && waiting && !tools.cartChanged && !state.options.length && !state.replaceWith) return askToConfirm(tools.preview);
+      // A question about the order, or something Genie didn't follow, then back to it: the yes that comes next needs a fresh preview.
+      const backToOrder = ["question", "order"].includes(u.action) || editFailed(u) || (waiting && ["thanks", "help"].includes(u.action));
+      if (backToOrder && cart.items.length && !tools.cartChanged && !state.options.length && !state.replaceWith && !state.question) return askToConfirm(tools.preview);
       if (!tools.cartChanged && !tools.preview) return;
       const after = await cartNow();
       if (!after.items.length) return;
-      if (state.budget !== null && after.total > state.budget)
+      if (state.question || state.replaceWith) return; // one question at a time
+      if (state.budget !== null && after.total > state.budget) {
+        state.question = { kind: "cheaper" };
         return speak(say(` Your cart is ${rupees(after.total)}, over the ${rupees(state.budget)} you asked for. Shall I find something cheaper?`, ` Cart ${rupees(after.total)} ka hai, aapke ${rupees(state.budget)} se zyada. Kuch sasta dekhun?`));
+      }
       await askToConfirm(tools.preview);
     }
 
@@ -171,7 +186,10 @@ export async function runTurn(input: TurnInput) {
   emit(done);
 }
 
-const isPlainNo = (u: Understood) => !u.wants.length && u.quantity === null && ["order", "cancel"].includes(u.action) && isTooVague(u);
+/** A no and nothing else. "No peanuts" also starts with no, and losing that would be dangerous. */
+const isPlainNo = (u: Understood) => !u.wants.length && u.quantity === null && ["order", "cancel"].includes(u.action) && isTooVague(u) && !setsLimits(u) && !u.cannot.length;
+/** An edit that changed nothing, such as removing a dish that isn't there, leaves the order open. */
+const editFailed = (u: Understood) => ["swap", "remove", "quantity", "more"].includes(u.action);
 
 // ---- persistence -----------------------------------------------------------------
 

@@ -18,6 +18,8 @@ export class ToolSession {
   calls = 0;
   cartChanged = false;
   preview: Preview | null = null;
+  /** The cart as the last tool call left it. */
+  cart: CartView | null = null;
   private constructor(private client: Client, private state: GenieState, private emit: (e: GenieEvent) => void) {}
 
   static async open(url: string, token: string, state: GenieState, emit: (e: GenieEvent) => void, fetcher?: typeof fetch) {
@@ -46,7 +48,7 @@ export class ToolSession {
 
     if (outcome.ok && MUTATES.has(name)) { this.cartChanged = true; this.preview = null; }
     if (outcome.ok && name === "preview_order") { this.cartChanged = false; this.preview = outcome.data; }
-    if (outcome.ok && (MUTATES.has(name) || name === "view_cart")) this.emit({ type: "cart", cart: outcome.data as CartView });
+    if (outcome.ok && (MUTATES.has(name) || name === "view_cart")) { this.cart = outcome.data as CartView; this.emit({ type: "cart", cart: this.cart }); }
     return outcome;
   }
 
@@ -57,6 +59,7 @@ export class ToolSession {
       const avoid = [...new Set([...said, ...this.state.avoid])];
       if (avoid.length) args.avoid_allergens = avoid;
       if (this.state.diet && args.diet !== "jain") args.diet = this.state.diet;
+      if (name !== "add_to_cart" && this.state.exclude.length) args.exclude = [...new Set([...(Array.isArray(args.exclude) ? (args.exclude as string[]) : []), ...this.state.exclude])];
     }
     if (name === "add_to_cart" && this.state.budget !== null) args.max_total = Math.min(this.state.budget, Number(args.max_total ?? Infinity));
     return Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined && v !== null));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import intents from "@/data/intents.json";
-import { isTooVague, readConsent, understand } from "@/lib/genie/understand";
+import { isTooVague, readConsent, splitEdits, understand } from "@/lib/genie/understand";
+import { menuWord } from "@/lib/genie/vocabulary";
 
 describe("limits", () => {
   it("reads the brief's own example", () => {
@@ -45,6 +46,42 @@ describe("wants and edits", () => {
     ["send biryani to 221B Baker Street", { elsewhere: true, wants: [{ query: "biryani", quantity: null }] }], ["send biryani to my office", { elsewhere: false }], ["is it spicy?", { action: "question" }],
     ["the cheapest biryani", { sort: "price_low" }], ["make it paneer instead", { action: "swap", wants: [{ query: "paneer", quantity: null }] }],
   ])("%s", (text, expected) => expect(understand(text)).toMatchObject(expected));
+});
+
+describe("follow-ups", () => {
+  it.each([
+    ["actually 4", { action: "quantity", quantity: 4 }], ["I meant 2 not 3", { action: "quantity", quantity: 2 }], ["2", { action: "quantity", quantity: 2, bare: true }], ["gulab jamun, 6 pieces", { wants: [{ query: "gulab jamun", quantity: 6 }] }],
+    ["one more", { action: "more", delta: 1 }], ["2 more idlis", { action: "more", delta: 2, target: "idli" }], ["remove one dosa", { action: "more", delta: -1, target: "dosa" }], ["remove everything", { action: "clear" }],
+    ["change it to 2 chicken biryanis", { action: "swap", wants: [{ query: "chicken biryani", quantity: 2 }] }], ["start over with dal makhani", { action: "restart", wants: [{ query: "dal makhani", quantity: null }] }],
+    ["cancel the noodles", { action: "remove", target: "noodle" }], ["cancel my order", { action: "cancel" }], ["something else", { action: "other" }], ["show me other options", { action: "other" }], ["what else do they have", { action: "browse" }],
+    ["no, butter chicken", { corrects: true }], ["make it a large", { size: "Large" }], ["keep it under 250", { budget: 250, wants: [] }], ["cheapest thing on the menu", { action: "order", superlative: true }],
+  ])("%s", (text, expected) => expect(understand(text)).toMatchObject(expected));
+  it.each([
+    ["how long will it take?", "time"], ["how much is it?", "price"], ["kitna hua?", "price"], ["which restaurant is this from?", "place"], ["is it gluten free?", "label"], ["any sesame in it?", "label"], ["how many calories?", "unlabelled"],
+    ["can I get a dosa?", null], ["what do you recommend?", null], ["do you have pani puri?", null],
+  ])("%s asks about %s", (text, asks) => expect(understand(text).asks).toBe(asks));
+  it.each([
+    ["change it to chicken and make it 2", ["change it to chicken", "make it 2"]], ["remove the dosa and the vada", ["remove the dosa", "remove the vada"]], ["make the dosa 2 and the idli 3", ["make the dosa 2", "make the idli 3"]],
+    ["chuck the pav and get something sweet", ["chuck the pav", "get something sweet"]], ["yes but make it two", ["yes but make it two"]], ["a masala dosa and two idli sambar", ["a masala dosa and two idli sambar"]],
+  ])("splits %s", (text, edits) => expect(splitEdits(text)).toEqual(edits));
+});
+
+describe("what to leave out", () => {
+  it.each([
+    ["not biryani. anything else spicy with chicken", ["biryani"], [], "chicken"], ["no chicken today, maybe mutton or lamb", ["chicken"], [], "mutton"], ["a salad without paneer", ["paneer"], [], "salad"], ["biryani nahi chahiye", ["biryani"], [], undefined],
+    ["I can't have paneer", [], ["dairy"], undefined], ["no peanuts masala dosa please", [], ["peanut"], "masala dosa"], ["does it have nuts? I'm allergic", [], ["peanut", "tree_nut"], undefined], ["is it gluten free?", [], [], undefined],
+    ["not spicy noodles", [], [], "noodle"], ["no worries", [], [], undefined],
+  ])("%s", (text, exclude, avoid, want) => { const u = understand(text); expect([u.exclude, u.avoid, u.wants[0]?.query]).toEqual([exclude, avoid, want]); });
+  it("says what it can't do instead of searching for it", () => {
+    expect(understand("butter chicken, extra gravy")).toMatchObject({ cannot: ["kitchen"], wants: [{ query: "butter chicken" }] });
+    expect(understand("biryani at 8 pm")).toMatchObject({ cannot: ["schedule"], wants: [{ query: "biryani", quantity: null }] });
+  });
+});
+
+describe("spelling", () => {
+  it.each([["noodels", "noodle"], ["briyani", "biryani"], ["panner", "paneer"], ["jamoon", "jamun"], ["dhosa", "dosa"], ["chhole", "chole"], ["panipuri", "pani puri"], ["chowmein", "noodle"]])("%s is %s", (typed, menu) => expect(menuWord(typed)).toBe(menu));
+  it.each(["call", "chuck", "talk", "city", "fries", "coke", "curd", "pizza", "code"])("%s is not on the menu", (w) => expect(menuWord(w)).toBeNull());
+  it.each(["something better", "call me when it's here", "I want to talk to someone"])("finds no dish in: %s", (text) => expect(understand(text).wants).toEqual([]));
 });
 
 describe("consent", () => {
