@@ -169,3 +169,4 @@ if (SAVE) {
   writeFileSync(file, JSON.stringify({ summary, results: results.map(({ latencies, ...r }) => ({ ...r, latency_ms: latencies.map(Math.round) })) }, null, 1));
   console.log(`Saved ${file}`);
 }
+if (results.some((r) => !r.ok)) process.exitCode = 1; // so CI notices

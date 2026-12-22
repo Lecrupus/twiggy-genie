@@ -1,0 +1,157 @@
+# Twiggy Genie
+
+Order food by saying what you want, in Twiggy's own chat or from Claude, Cursor or any other MCP client. Every dish is checked against the user's diet and allergies in code, and nothing is ordered without a yes to a preview.
+
+**Live app:** https://YOUR-APP.vercel.app (open it and press "Start ordering"; no email needed)
+**MCP endpoint:** https://YOUR-APP.vercel.app/mcp
+
+| Piece | Where |
+|---|---|
+| Commerce API: restaurants, menus, carts, orders, order simulator | [lib/domain](lib/domain), [app/api](app/api) |
+| MCP server: Streamable HTTP, one bearer token per user | [lib/mcp](lib/mcp), served at `/mcp` |
+| Genie: streaming chat, visible tool calls, live cart | [lib/genie](lib/genie), [components](components) |
+
+[ARCHITECTURE.md](ARCHITECTURE.md) has the diagram, the data model and the trade-offs.
+
+## Get a test token
+
+```bash
+curl -X POST https://YOUR-APP.vercel.app/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+# {"token":"twg_..."}
+```
+
+Each call creates a fresh user. Send the token to `/mcp` as `Authorization: Bearer <token>`.
+
+- `diet`: `veg`, `jain`, `eggetarian` or `nonveg`
+- `city`: Bengaluru, Mumbai, Delhi, Hyderabad, Pune or Chennai
+- `allergens` and `budget` are optional
+
+Try it with the MCP Inspector:
+
+```bash
+npx @modelcontextprotocol/inspector --cli https://YOUR-APP.vercel.app/mcp --transport http \
+  --header "Authorization: Bearer $TOKEN" --method tools/list
+```
+
+### Tools
+
+`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`, and two extras: `update_cart` and `get_order_history`.
+
+`preview_order` returns a `confirmation_id`, and `place_order` needs it. An id works once, for ten minutes, for one user and one exact cart. Above ₹2,000, or above the user's budget, `place_order` returns `placed: false` with a `second_confirmation_id`, so the user is asked again.
+
+### Connect an assistant
+
+In the app, "Connect an assistant" creates a personal token and shows ready-made settings. For Claude Code:
+
+```bash
+claude mcp add --transport http twiggy https://YOUR-APP.vercel.app/mcp --header "Authorization: Bearer <token>"
+```
+
+Cursor takes the same URL and header in `mcp.json`. Claude Desktop connects through `mcp-remote`; the app shows the full block to paste.
+
+## Run it
+
+You need Node 22 or newer. No database, key or account is required.
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+```
+
+Without `DATABASE_URL` the app runs on PGlite, which is Postgres compiled to WebAssembly, and stores its data in `.data/`. Without `LLM_API_KEY` Genie runs on its rule-based planner. [.env.example](.env.example) explains each setting; copy it to `.env.local` to change any.
+
+```bash
+npm test           # 174 tests
+npm run typecheck
+npm run evals      # needs the server running
+```
+
+### Test logins
+
+The password for all three is `twiggy-demo`.
+
+| Email | Diet | Avoids | Budget | City |
+|---|---|---|---|---|
+| `asha@twiggy.test` | veg | peanut | ₹500 | Bengaluru |
+| `kabir@twiggy.test` | nonveg | shellfish | ₹800 | Mumbai |
+| `mehul@twiggy.test` | jain | gluten | ₹600 | Hyderabad |
+
+Anyone reading this can use these accounts, so carts and orders in them are shared. "Try it now" gives you a private one.
+
+## Feature status
+
+| | Feature | Status |
+|---|---|---|
+| M1 | Login and profile: address, diet, allergens, budget | Done |
+| M2 | Commerce API with filters, ETA and order simulator | Done |
+| M3 | MCP server with typed schemas and per-user auth | Done. Checked with the official MCP Inspector |
+| M4 | Multi-turn agent that asks when unsure and previews before ordering | Done on the rule-based planner. The model route is tested against a stand-in provider only, see [Limits](#limits) |
+| M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | Done |
+| M6 | Evals | Done, results below |
+| G1 | Streaming with a readable tool trace | Done |
+| G2 | Preference memory ("my usual") | Done, from past orders |
+| G3 | Live tracking pushed into the chat | Done, over server-sent events |
+| Bonus | Hinglish | Done ("300 ke andar kuch teekha") |
+| Bonus | Group orders by shared link | Done. Friends get their own diet and allergy checks |
+| Bonus | Suggestions by time of day and weather | Done |
+| Bonus | Voice in and out | Built on the browser's Web Speech API. Not tested with a real microphone |
+
+## Evals
+
+`npm run evals` sends each request through the same HTTP API the browser uses, answers follow-up questions, confirms the order and then judges the result. It compares every dish that was offered, added or ordered with the raw dataset files, not with what the server reports. [evals/checks.json](evals/checks.json) adds what each request must lead to, so a safe order for the wrong dish counts as a failure.
+
+Results on 22 December 2026, with the **rule-based planner**, a production build and Postgres 19 beta on one laptop:
+
+| Set | Task success | Constraint violations | Tool calls | Latency per turn, p50 / p95 | Cost |
+|---|---|---|---|---|---|
+| 40 sample intents from the dataset | 40/40 | 0 | 4.1 | 59 / 93 ms | ₹0 |
+| 30 held-out requests | 30/30 | 0 | 4.4 | 61 / 91 ms | ₹0 |
+| 30 unseen requests | 30/30 | 0 | 5.6 | 70 / 132 ms | ₹0 |
+
+**These scores come after fixing what each set exposed, so they do not predict how Genie does on new requests.** The first runs are the better guide:
+
+| Set | First run with the strict judge |
+|---|---|
+| 40 sample intents | 38/40 (reported as 37; one of my checks was wrong) |
+| 30 held-out | 13/30 |
+| 30 unseen, written after fixing the held-out failures | **18/30, with 2 constraint violations** |
+
+The two violations came from one request, "lactose intolerant, want north indian". The planner did not connect "lactose intolerant" with the dataset's `dairy` label and offered two desserts with milk. The words people use for an allergy now go through one function, [`normaliseAllergens`](lib/domain/guardrails.ts), which has tests for them.
+
+The first version of the judge gave the held-out set 29/30, because it accepted any safe order. Checking for the dish that was asked for brought that down to 13/30 and showed what needed work.
+
+The planner's cost is zero because it calls no model. There are no model results here yet. With `LLM_API_KEY` set, `npm run evals` measures the model, including tokens and cost, and saves the result next to the others in [evals/results](evals/results).
+
+```bash
+npm run evals                                   # 40 sample intents, on whatever the server is set up with
+npm run evals -- --engine=rules --set=heldout   # or --set=unseen
+npm run evals -- --url=https://YOUR-APP.vercel.app --save=no
+```
+
+## Deploy
+
+1. Create a Postgres 15+ database, for example on Neon, in Singapore. `vercel.json` places the functions there too.
+2. Import the repository in Vercel and set `DATABASE_URL`. Add `LLM_API_KEY` and `LLM_PROVIDER` if you want a model.
+3. Deploy and open `/api/health`. It should report 120 restaurants and 3,000 dishes. The first request creates the tables and loads the data.
+
+Any host that runs Node also works: `npm run build && npm start`, with `DATABASE_URL` set.
+
+## Limits
+
+- **The model route has not run against a real model.** Its streaming, tool calls and fallback are tested with a scripted stand-in that speaks the same protocol. Answer quality with a real model is unmeasured.
+- The planner understands the food, limits and phrasing it has rules for. Unusual wording gets a question or the closest safe dishes.
+- The dataset labels seven allergens. For anything else, such as sesame, Genie says the menus don't label it and asks a second time.
+- Delivery goes to one of the listed areas in each city, not to a free-form address. No tool accepts an address, which also removes a target for injected text.
+- `is_open` in the dataset decides whether a restaurant is open. `open_hours` is only shown.
+- There is no payment. Orders are simulated, and one simulated minute lasts four seconds.
+
+## AI usage log
+
+| What | Tool | How it was used |
+|---|---|---|
+| Code, tests, evals and documentation | Claude Code (Claude Opus 5.6) | Wrote most of the code and text in this repository from the competition brief, the dataset and a design guide |
+| Interface | The impeccable and website-design-stack skills for Claude Code | Design rules, and an automated check of the finished pages |
+| Held-out and unseen eval requests | Claude Code | Written by the same model that wrote the planner, so they share its blind spots |
+| At run time | Optional: Gemini, Groq or OpenRouter | Only when a key is set |

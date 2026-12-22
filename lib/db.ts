@@ -15,7 +15,8 @@ async function connect(): Promise<Db & { exec(text: string): Promise<unknown> }>
     const pool = new Pool({ connectionString: url, max: 5 });
     return {
       query: async (text, params) => (await pool.query(text, params)).rows,
-      exec: (text) => pool.query(text),
+      // Sent as one message, this is one transaction, so two instances starting together take turns.
+      exec: (text) => pool.query(`SELECT pg_advisory_xact_lock(7461); ${text}`),
       async tx(fn) {
         const client = await pool.connect();
         try {

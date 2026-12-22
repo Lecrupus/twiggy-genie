@@ -1,0 +1,34 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+    env:
+      PG: postgres://postgres:postgres@localhost:5432
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Unit tests on embedded Postgres
+        run: npm test
+      - name: Unit tests on a Postgres server
+        run: npm test
+        env: { TEST_DATABASE_URL: "${{ env.PG }}/postgres" }
+      - run: npm run build
+      - name: 100 evals against the production build
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres evals
+          DATABASE_URL=$PG/evals npm start &
+          timeout 60 bash -c 'until curl -sf localhost:3000/api/health; do sleep 1; done'
+          for set in intents heldout unseen; do npm run -s evals -- --engine=rules --set=$set --save=no; done

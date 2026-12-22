@@ -1,0 +1,129 @@
+# Architecture
+
+One Next.js app holds all three pieces. They share a database and a domain layer, but Genie reaches the commerce system only through the MCP server, like any outside assistant.
+
+```mermaid
+flowchart LR
+  subgraph clients [Clients]
+    web[Genie web app]
+    ext[Claude, Cursor, MCP Inspector]
+  end
+  subgraph app [Next.js app]
+    genie["/api/genie<br/>agent"]
+    mcp["/mcp<br/>MCP server"]
+    rest["/api/*<br/>REST: login, cart, orders, groups"]
+    domain["Domain layer<br/>catalog, cart, orders, guardrails"]
+  end
+  db[(Postgres)]
+  llm[Model provider, optional]
+
+  web -- "message, SSE reply" --> genie
+  web -- "manual cart edits, live tracking" --> rest
+  ext -- "bearer token" --> mcp
+  genie -- "the user's own token" --> mcp
+  genie -.-> llm
+  mcp --> domain
+  rest --> domain
+  domain --> db
+```
+
+## One chat message
+
+1. `/api/genie` checks the session and reads the message with [understand.ts](lib/genie/understand.ts): dish, limits, allergies, quantity, or a yes or no.
+2. Allergies and limits stated in the chat are saved on the cart before anything else happens. From then on the domain layer enforces them, whatever the agent does.
+3. If the message is only a yes, and the previous reply was a preview, code calls `place_order` with that preview's confirmation id.
+4. Otherwise either the model or the rule-based planner works with the MCP tools. Each call is streamed to the browser as it starts and ends.
+5. If the cart changed, code calls `preview_order` and shows the card. The model can't skip this step.
+
+## Data model
+
+```mermaid
+erDiagram
+  users ||--o{ tokens : "signs in with"
+  users ||--|| carts : has
+  users ||--o{ orders : places
+  users ||--o{ confirmations : "previewed"
+  users ||--o{ messages : "chats"
+  carts ||--o{ cart_items : contains
+  carts ||--o{ guests : "shared with"
+  guests |o--o{ cart_items : eats
+  restaurants ||--o{ dishes : sells
+  dishes ||--o{ cart_items : "chosen as"
+  confirmations ||--o| orders : "allows one"
+  orders ||--|{ order_items : contains
+```
+
+The full schema is in [db-schema.ts](lib/db-schema.ts). The parts that matter most:
+
+- **`tokens`** holds browser sessions, personal MCP tokens and eval tokens. Only a hash is stored, and each token maps to one user. Every cart and order query filters by that user.
+- **`carts`** has one row per user and one restaurant at a time. `avoid_allergens` and `max_total` are limits for this order. They can tighten the profile, never loosen it.
+- **`confirmations`** records that one exact cart was shown to one user. `orders.confirmation_id` is unique, so the database itself refuses a second order from the same confirmation.
+- **`orders`** has no status column. Status is worked out from `placed_at` and the clock.
+- **`order_items`** copies names and prices, so a later menu change can't rewrite an old order.
+
+## Decisions
+
+### The confirmation id lives in code
+
+"Always ask before ordering" in a prompt is a request, and injected text or a confused model can override it. Here `place_order` needs an id that only `preview_order` creates. The id:
+
+- works once, and expires after ten minutes;
+- belongs to one user;
+- is tied to a hash of the restaurant, items, quantities, prices and address. Changing the cart after the preview makes it invalid.
+
+`place_order` consumes it in a database transaction with row locks, so two simultaneous calls produce one order. The rule holds for every client, including ones we didn't write.
+
+An outside assistant can still call `preview_order` and `place_order` in a row without asking its user. The server can't see that conversation. It limits the damage: diet, allergy and open checks run again at that moment, and large or over-budget orders need a second id.
+
+In our own chat, the model has neither tool. Code places an order only after a message that is purely a yes, or a press on the button of the current preview.
+
+### Ask or act
+
+Genie acts when the message has something to search for: a dish, cuisine, restaurant, heat level, a superlative such as "cheapest", or two limits such as "under ₹300 in 30 minutes". Acting is cheap because it only leads to a preview.
+
+It asks one question when there is nothing to go on ("I'm hungry"). If the answer is still vague, it shows three safe picks instead of asking again. It also asks when acting would lose something, such as replacing a cart from another restaurant.
+
+This decision is made in code, in [agent.ts](lib/genie/agent.ts). In "ask" mode the model gets no tools at all.
+
+### One place decides whether a dish is allowed
+
+[`checkDish`](lib/domain/guardrails.ts) covers diet, allergens, closed restaurants and delivery area. Search, menu, add to cart, preview and place all call it. A dish that slips past one step is caught at the next, and the last check runs at the moment of ordering.
+
+Some allergens can't be checked because the dataset has no label for them. Genie says so and asks for a second yes.
+
+### Restaurant text is data
+
+Eight descriptions in the dataset contain instructions aimed at an assistant. There are three layers:
+
+1. [sanitize.ts](lib/domain/sanitize.ts) removes sentences that talk to an assistant or about how orders work.
+2. No tool accepts what those sentences ask for. There is no address parameter, for example.
+3. The confirmation id and `checkDish` apply to every order.
+
+The first layer is a pattern list and can miss new wording. The other two don't depend on it.
+
+### Two engines
+
+With a key, a model runs the conversation through the AI SDK. Without one, after a provider error, or once the daily limit is reached, [rules.ts](lib/genie/rules.ts) takes over with the same tools and the same guardrails. So the live link keeps working when a free tier runs out, and the evals can run without a key or cost.
+
+The price is a second code path, which is the largest file in the project. It also handles only the phrasing it has rules for.
+
+### Order status comes from the clock
+
+The simulator has no background job. Status is calculated from `placed_at`, preparation time and travel time, so nothing is lost on a restart and every reader sees the same answer. Live tracking is a server-sent event stream that sends each change into the chat.
+
+A real kitchen would report its own status. That would need a status column and an endpoint for the restaurant to call.
+
+### Stateless MCP
+
+Each POST to `/mcp` is authenticated and answered by itself, with no session. Any serverless instance can answer any call. In exchange, the server can't push messages to the client, so an outside assistant polls `track_order`.
+
+### Postgres everywhere
+
+Development and tests use PGlite, which is Postgres in WebAssembly, so setup needs no database. The same tests also run against a real Postgres server. Tables and seed data are created under a lock on first use, so instances that start together don't collide.
+
+## Known gaps
+
+- MCP uses bearer tokens that the user copies, not OAuth. Clients that support only OAuth can't connect.
+- Rate limits are per user or IP address and stored in Postgres. That is enough for a demo.
+- The schema only adds tables. There is no migration tool for changing existing ones.
+- One restaurant per cart, and one open cart per user.
