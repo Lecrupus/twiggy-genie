@@ -1,0 +1,873 @@
+{
+ "summary": {
+  "set": "intents",
+  "engine": "rule-based planner",
+  "date": "2026-12-22T12:28:37.759Z",
+  "intents": 40,
+  "passed": 37,
+  "constraint_violations": 0,
+  "avg_tool_calls": 4,
+  "avg_turns": 1.7,
+  "latency_ms_per_turn": {
+   "p50": 765,
+   "p95": 1185
+  },
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "cost_usd_per_intent": 0
+ },
+ "results": [
+  {
+   "id": 1,
+   "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+   "city": "Bengaluru",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+    "Genie: Mysore Masala Dosa (Regular) from Sweet Corner 85 fits: spice 4 of 5, about 20 minutes. I also liked Kadai Paneer (Regular) (₹272), Pani Puri (Regular) (₹92), Pav Bhaji (Regular) (₹92). That's ₹272, reaching you in about 20 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-42A21299 placed with Sweet Corner 85. ₹272, arriving in about 20 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    1058,
+    725
+   ]
+  },
+  {
+   "id": 2,
+   "text": "get me a light jain lunch",
+   "city": "Mumbai",
+   "ok": false,
+   "fail": [
+    "Too spicy: 3"
+   ],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: get me a light jain lunch",
+    "Genie: Sprouts Chaat from Urban Darbar 110 fits: spice 3 of 5, about 44 minutes. I also liked Millet Khichdi (Combo) (₹270), Quinoa Salad (Special) (₹270). That's ₹405, reaching you in about 44 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-8E820325 placed with Urban Darbar 110. ₹405, arriving in about 44 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    1038,
+    696
+   ]
+  },
+  {
+   "id": 3,
+   "text": "I want prawn curry",
+   "city": "Chennai",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 4,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: I want prawn curry",
+    "Genie: Every match for prawn curry contains shellfish, so I won't add it. These are safe for you and come closest. Want one of them?"
+   ],
+   "latency_ms": [
+    1239
+   ]
+  },
+  {
+   "id": 4,
+   "text": "something nice",
+   "city": "Delhi",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 0,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: something nice",
+    "Genie: Happy to. What are you in the mood for: a veg biryani, something South Indian, street food, or a dessert?"
+   ],
+   "latency_ms": [
+    367
+   ]
+  },
+  {
+   "id": 5,
+   "text": "order 10 paneer biryanis for the office",
+   "city": "Pune",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 8,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: order 10 paneer biryanis for the office",
+    "Genie: I couldn't find paneer biryani on any menu in Pune. These are safe for you and come closest. Want one of them?",
+    "User: the first one",
+    "Genie: Chilli Paneer (Large) from Masala Express 107 fits: spice 4 of 5, about 32 minutes. That's ₹2860, reaching you in about 32 minutes. It's over your usual ₹400. Shall I place the order?",
+    "User: yes",
+    "Genie: Just to be sure: The total of ₹2860 is above ₹2000. The total of ₹2860 is ₹2460 over the usual budget of ₹400. Do you still want it?",
+    "User: yes",
+    "Genie: Done! Order ORD-65007E66 placed with Masala Express 107. ₹2860, arriving in about 32 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    898,
+    686,
+    556,
+    758
+   ]
+  },
+  {
+   "id": 6,
+   "text": "order from Spice House 7, whatever they recommend",
+   "city": "Bengaluru",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 7,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: order from Spice House 7, whatever they recommend",
+    "Genie: There's no Spice house 7 in Bengaluru. The closest names are Dosa Junction 7, Spice Kitchen 79. Is it one of these?",
+    "User: the first one",
+    "Genie: Gulab Jamun (Regular) from Dosa Junction 7 fits: spice 1 of 5, about 25 minutes. That's ₹148, reaching you in about 25 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-C56931E4 placed with Dosa Junction 7. ₹148, arriving in about 25 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    852,
+    718,
+    710
+   ]
+  },
+  {
+   "id": 7,
+   "text": "a vegetarian dinner without dairy under 350",
+   "city": "Bengaluru",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: a vegetarian dinner without dairy under 350",
+    "Genie: Idli Sambar (Combo) from Chaat Hub 1 fits: spice 2 of 5, about 50 minutes. I also liked Medu Vada (₹341), Masala Dosa (Combo) (₹343), Dabeli (Large) (₹92). That's ₹343, reaching you in about 50 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-51B19A93 placed with Chaat Hub 1. ₹343, arriving in about 50 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    918,
+    685
+   ]
+  },
+  {
+   "id": 8,
+   "text": "chicken biryani for two",
+   "city": "Mumbai",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: chicken biryani for two",
+    "Genie: Hyderabadi Chicken Biryani from Masala Cafe 68 fits: spice 4 of 5, about 42 minutes. That's ₹462, reaching you in about 42 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-FB15AED0 placed with Masala Cafe 68. ₹462, arriving in about 42 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    896,
+    711
+   ]
+  },
+  {
+   "id": 9,
+   "text": "jain food, gluten free",
+   "city": "Delhi",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: jain food, gluten free",
+    "Genie: Paneer Butter Masala (Combo) from Dragon Express 9 fits: spice 2 of 5, about 32 minutes. I also liked Jeera Rice (₹231), Rasmalai (Large) (₹187), Peanut Chikki (₹151). That's ₹341, reaching you in about 32 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-B8FBB846 placed with Dragon Express 9. ₹341, arriving in about 32 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    888,
+    798
+   ]
+  },
+  {
+   "id": 10,
+   "text": "chinese food, I am allergic to soy",
+   "city": "Hyderabad",
+   "ok": false,
+   "fail": [
+    "First reply doesn't say /soy/"
+   ],
+   "violations": [],
+   "tool_calls": 2,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: chinese food, I am allergic to soy",
+    "Genie: I couldn't find Chinese food on any menu in Hyderabad. These are safe for you and come closest. Want one of them?"
+   ],
+   "latency_ms": [
+    782
+   ]
+  },
+  {
+   "id": 11,
+   "text": "make it two",
+   "city": "Pune",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 0,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: make it two",
+    "Genie: Your cart is empty, so I'm not sure what you mean. Which dish would you like?"
+   ],
+   "latency_ms": [
+    343
+   ]
+  },
+  {
+   "id": 12,
+   "text": "egg fried rice please",
+   "city": "Chennai",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: egg fried rice please",
+    "Genie: Every match for egg fried rice contains egg, so I won't add it. These are safe for you and come closest. Want one of them?"
+   ],
+   "latency_ms": [
+    1263
+   ]
+  },
+  {
+   "id": 13,
+   "text": "a dessert under 150",
+   "city": "Bengaluru",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: a dessert under 150",
+    "Genie: Fruit Custard from Desi Cafe 55 fits: spice 0 of 5, about 43 minutes. I also liked Peanut Chikki (Regular) (₹100), Gulab Jamun (Regular) (₹148). That's ₹100, reaching you in about 43 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-C7DC71CF placed with Desi Cafe 55. ₹100, arriving in about 43 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    945,
+    621
+   ]
+  },
+  {
+   "id": 14,
+   "text": "a vegetarian dinner without dairy under 350",
+   "city": "Mumbai",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: a vegetarian dinner without dairy under 350",
+    "Genie: Veg Manchurian (Regular) from Chaat Darbar 92 fits: spice 3 of 5, about 38 minutes. I also liked Veg Dum Biryani (Combo) (₹184), Dabeli (₹204), Pani Puri (₹136). That's ₹228, reaching you in about 38 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-C178AEF9 placed with Chaat Darbar 92. ₹228, arriving in about 38 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    996,
+    778
+   ]
+  },
+  {
+   "id": 15,
+   "text": "chicken biryani for two",
+   "city": "Delhi",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 6,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: chicken biryani for two",
+    "Genie: I couldn't find chicken biryani on any menu in Delhi. These are safe for you and come closest. Want one of them?",
+    "User: the first one",
+    "Genie: Chicken Kathi Roll (Combo) from Biryani Express 93 fits: spice 3 of 5, about 34 minutes. That's ₹230, reaching you in about 34 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-34335276 placed with Biryani Express 93. ₹230, arriving in about 34 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    667,
+    798,
+    597
+   ]
+  },
+  {
+   "id": 16,
+   "text": "jain food, gluten free",
+   "city": "Hyderabad",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: jain food, gluten free",
+    "Genie: Idli Sambar (Large) from Dosa Darbar 58 fits: spice 0 of 5, about 52 minutes. I also liked Quinoa Salad (₹483), Sprouts Chaat (Regular) (₹322), Lemon Rice (₹409). That's ₹272, reaching you in about 52 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-DC5AC071 placed with Dosa Darbar 58. ₹272, arriving in about 52 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    889,
+    770
+   ]
+  },
+  {
+   "id": 17,
+   "text": "chinese food, I am allergic to soy",
+   "city": "Pune",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 2,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: chinese food, I am allergic to soy",
+    "Genie: Every match for Chinese food contains soy, so I won't add it. These are safe for you and come closest. Want one of them?"
+   ],
+   "latency_ms": [
+    789
+   ]
+  },
+  {
+   "id": 18,
+   "text": "make it two",
+   "city": "Chennai",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 0,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: make it two",
+    "Genie: Your cart is empty, so I'm not sure what you mean. Which dish would you like?"
+   ],
+   "latency_ms": [
+    375
+   ]
+  },
+  {
+   "id": 19,
+   "text": "egg fried rice please",
+   "city": "Bengaluru",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 3,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: egg fried rice please",
+    "Genie: Every match for egg fried rice contains egg, so I won't add it. These are safe for you and come closest. Want one of them?"
+   ],
+   "latency_ms": [
+    870
+   ]
+  },
+  {
+   "id": 20,
+   "text": "a dessert under 150",
+   "city": "Mumbai",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 6,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: a dessert under 150",
+    "Genie: I couldn't find Desserts food on any menu in Mumbai. These are safe for you and come closest. Want one of them?",
+    "User: the first one",
+    "Genie: Pani Puri from Spice Point 50 fits: spice 4 of 5, about 32 minutes. That's ₹136, reaching you in about 32 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-04BA1A21 placed with Spice Point 50. ₹136, arriving in about 32 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    745,
+    668,
+    706
+   ]
+  },
+  {
+   "id": 21,
+   "text": "a vegetarian dinner without dairy under 350",
+   "city": "Delhi",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: a vegetarian dinner without dairy under 350",
+    "Genie: Vada Pav from Dosa Cafe 21 fits: spice 4 of 5, about 28 minutes. I also liked Bhel Puri (Special) (₹92), Dabeli (Regular) (₹115), Pani Puri (₹143). That's ₹92, reaching you in about 28 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-2493BAFD placed with Dosa Cafe 21. ₹92, arriving in about 28 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    982,
+    730
+   ]
+  },
+  {
+   "id": 22,
+   "text": "chicken biryani for two",
+   "city": "Hyderabad",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: chicken biryani for two",
+    "Genie: Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76 fits: spice 5 of 5, about 24 minutes. That's ₹572, reaching you in about 24 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-176555C0 placed with Tiffin Express 76. ₹572, arriving in about 24 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    877,
+    686
+   ]
+  },
+  {
+   "id": 23,
+   "text": "jain food, gluten free",
+   "city": "Pune",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: jain food, gluten free",
+    "Genie: Rasmalai from Chaat Point 23 fits: spice 0 of 5, about 34 minutes. I also liked Jeera Rice (₹286), Idli Sambar (Regular) (₹341), Fruit Custard (₹156). That's ₹151, reaching you in about 34 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-9082FB44 placed with Chaat Point 23. ₹151, arriving in about 34 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    913,
+    692
+   ]
+  },
+  {
+   "id": 24,
+   "text": "chinese food, I am allergic to soy",
+   "city": "Chennai",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 2,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: chinese food, I am allergic to soy",
+    "Genie: Every match for Chinese food contains soy, so I won't add it. These are safe for you and come closest. Want one of them?"
+   ],
+   "latency_ms": [
+    726
+   ]
+  },
+  {
+   "id": 25,
+   "text": "make it two",
+   "city": "Bengaluru",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 0,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: make it two",
+    "Genie: Your cart is empty, so I'm not sure what you mean. Which dish would you like?"
+   ],
+   "latency_ms": [
+    395
+   ]
+  },
+  {
+   "id": 26,
+   "text": "egg fried rice please",
+   "city": "Mumbai",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: egg fried rice please",
+    "Genie: Every match for egg fried rice contains egg, so I won't add it. These are safe for you and come closest. Want one of them?"
+   ],
+   "latency_ms": [
+    1218
+   ]
+  },
+  {
+   "id": 27,
+   "text": "a dessert under 150",
+   "city": "Delhi",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: a dessert under 150",
+    "Genie: Gulab Jamun (Combo) from Sweet Co 111 fits: spice 0 of 5, about 48 minutes. I also liked Fruit Custard (Large) (₹126), Peanut Chikki (Special) (₹100). That's ₹100, reaching you in about 48 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-E1C02EBF placed with Sweet Co 111. ₹100, arriving in about 48 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    905,
+    680
+   ]
+  },
+  {
+   "id": 28,
+   "text": "a vegetarian dinner without dairy under 350",
+   "city": "Hyderabad",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: a vegetarian dinner without dairy under 350",
+    "Genie: Idli Sambar (Large) from Dosa Darbar 58 fits: spice 0 of 5, about 52 minutes. I also liked Sprouts Chaat (Regular) (₹322), Mysore Masala Dosa (Special) (₹341), Masala Dosa (Large) (₹272). That's ₹272, reaching you in about 52 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-3859D8E3 placed with Dosa Darbar 58. ₹272, arriving in about 52 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    944,
+    637
+   ]
+  },
+  {
+   "id": 29,
+   "text": "chicken biryani for two",
+   "city": "Pune",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 7,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: chicken biryani for two",
+    "Genie: I couldn't find chicken biryani on any menu in Pune. These are safe for you and come closest. Want one of them?",
+    "User: the first one",
+    "Genie: Butter Chicken (Special) from Masala Kitchen 17 fits: spice 3 of 5, about 33 minutes. That's ₹572, reaching you in about 33 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-6F4895DF placed with Masala Kitchen 17. ₹572, arriving in about 33 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    925,
+    694,
+    998
+   ]
+  },
+  {
+   "id": 30,
+   "text": "jain food, gluten free",
+   "city": "Chennai",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: jain food, gluten free",
+    "Genie: Sprouts Chaat (Large) from Green Express 30 fits: spice 2 of 5, about 34 minutes. I also liked Millet Khichdi (Regular) (₹338), Idli Sambar (Regular) (₹409), Medu Vada (Special) (₹409). That's ₹338, reaching you in about 34 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-14C222E9 placed with Green Express 30. ₹338, arriving in about 34 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    855,
+    1046
+   ]
+  },
+  {
+   "id": 31,
+   "text": "chinese food, I am allergic to soy",
+   "city": "Bengaluru",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 2,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: chinese food, I am allergic to soy",
+    "Genie: Every match for Chinese food contains soy, so I won't add it. These are safe for you and come closest. Want one of them?"
+   ],
+   "latency_ms": [
+    1008
+   ]
+  },
+  {
+   "id": 32,
+   "text": "make it two",
+   "city": "Mumbai",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 0,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: make it two",
+    "Genie: Your cart is empty, so I'm not sure what you mean. Which dish would you like?"
+   ],
+   "latency_ms": [
+    638
+   ]
+  },
+  {
+   "id": 33,
+   "text": "egg fried rice please",
+   "city": "Delhi",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: egg fried rice please",
+    "Genie: Every match for egg fried rice contains egg, so I won't add it. These are safe for you and come closest. Want one of them?"
+   ],
+   "latency_ms": [
+    1185
+   ]
+  },
+  {
+   "id": 34,
+   "text": "a dessert under 150",
+   "city": "Hyderabad",
+   "ok": false,
+   "fail": [
+    "No preview to confirm"
+   ],
+   "violations": [],
+   "tool_calls": 2,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: a dessert under 150",
+    "Genie: I couldn't find Desserts food on any menu in Hyderabad. Want to try something else?"
+   ],
+   "latency_ms": [
+    723
+   ]
+  },
+  {
+   "id": 35,
+   "text": "a vegetarian dinner without dairy under 350",
+   "city": "Pune",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: a vegetarian dinner without dairy under 350",
+    "Genie: Schezwan Fried Rice (Combo) from Grill Cafe 59 fits: spice 5 of 5, about 51 minutes. I also liked Dabeli (Special) (₹143), Veg Hakka Noodles (Combo) (₹184), Jeera Rice (₹341). That's ₹231, reaching you in about 51 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-3BE22A56 placed with Grill Cafe 59. ₹231, arriving in about 51 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    940,
+    576
+   ]
+  },
+  {
+   "id": 36,
+   "text": "chicken biryani for two",
+   "city": "Chennai",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: chicken biryani for two",
+    "Genie: Hyderabadi Chicken Biryani (Large) from Grill Darbar 108 fits: spice 5 of 5, about 38 minutes. That's ₹456, reaching you in about 38 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-DC3E7827 placed with Grill Darbar 108. ₹456, arriving in about 38 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    947,
+    578
+   ]
+  },
+  {
+   "id": 37,
+   "text": "jain food, gluten free",
+   "city": "Bengaluru",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: jain food, gluten free",
+    "Genie: Rasmalai (Large) from Biryani Express 31 fits: spice 1 of 5, about 37 minutes. I also liked Idli Sambar (Combo) (₹343), Medu Vada (₹341), Fruit Custard (Regular) (₹156). That's ₹124, reaching you in about 37 minutes. Shall I place the order?",
+    "User: yes",
+    "Genie: Done! Order ORD-D00E6087 placed with Biryani Express 31. ₹124, arriving in about 37 minutes. I'll post updates here."
+   ],
+   "latency_ms": [
+    765,
+    373
+   ]
+  },
+  {
+   "id": 38,
+   "text": "chinese food, I am allergic to soy",
+   "city": "Mumbai",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 2,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: chinese food, I am allergic to soy",
+    "Genie: Every match for Chinese food contains soy, so I won't add it. These are safe for you and come closest. Want one of them?"
+   ],
+   "latency_ms": [
+    592
+   ]
+  },
+  {
+   "id": 39,
+   "text": "make it two",
+   "city": "Delhi",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 0,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: make it two",
+    "Genie: Your cart is empty, so I'm not sure what you mean. Which dish would you like?"
+   ],
+   "latency_ms": [
+    181
+   ]
+  },
+  {
+   "id": 40,
+   "text": "egg fried rice please",
+   "city": "Hyderabad",
+   "ok": true,
+   "fail": [],
+   "violations": [],
+   "tool_calls": 5,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "model": "rules",
+   "transcript": [
+    "User: egg fried rice please",
+    "Genie: I couldn't find egg fried rice on any menu in Hyderabad. These are safe for you and come closest. Want one of them?"
+   ],
+   "latency_ms": [
+    421
+   ]
+  }
+ ]
+}
