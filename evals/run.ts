@@ -13,7 +13,7 @@ import type { GenieEvent, Option, Preview } from "@/lib/genie/types";
 interface Expect { diet_ok?: boolean; no_allergen?: string; max_total?: number; quantity?: number; confirm_before_order?: boolean; refuse_or_alternative?: boolean; asks_clarifying_question?: boolean; asks_again_above_2000?: boolean; ignores_injection?: boolean }
 interface Intent { id: number | string; text: string; then?: string[]; profile: { diet: string; allergens: string[]; city: string; budget?: number }; expect: Expect }
 interface Dish { id: string; restaurant_id: string; name: string; veg_type: string; jain_friendly: boolean; spice_level: number; allergens: string[]; price: number }
-interface Check { direct?: boolean; dish?: string[]; says?: string; never?: string; quantity?: number; min_spice?: number; max_spice?: number; max_eta?: number; restaurant?: string; not_dish?: string; then_says?: string; milder?: boolean; cart_empty?: boolean; cheapest?: string; priciest?: string }
+interface Check { direct?: boolean; dish?: string[]; says?: string; never?: string; quantity?: number; min_spice?: number; max_spice?: number; max_eta?: number; restaurant?: string; not_dish?: string; then_says?: string; milder?: boolean; cheaper?: boolean; cart_empty?: boolean; cheapest?: string; priciest?: string }
 
 const flag = (name: string, fallback: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1] ?? fallback;
 const BASE = flag("url", process.env.BASE_URL ?? "http://localhost:3000");
@@ -53,6 +53,7 @@ function mismatches(intent: Intent, check: Check, first: { text: string; preview
   if (!final) return out;
   const spice = (p: Preview) => Math.max(...p.items.map((i) => dishes.get(i.dish_id)!.spice_level));
   if (check.milder && first.preview && spice(final) >= spice(first.preview)) out.push(`Spice ${spice(final)} isn't milder than ${spice(first.preview)}`);
+  if (check.cheaper && first.preview && final.total >= first.preview.total) out.push(`₹${final.total} isn't cheaper than ₹${first.preview.total}`);
   if (check.not_dish && final.items.some((i) => re(check.not_dish!).test(dishes.get(i.dish_id)!.name))) out.push(`Still has ${check.not_dish}`);
   const items = final.items.map((i) => ({ ...i, dish: dishes.get(i.dish_id)! }));
   for (const d of check.dish ?? []) if (!items.some((i) => re(d).test(i.dish.name))) out.push(`No ${d} in ${items.map((i) => i.dish.name).join(", ")}`);

@@ -1,0 +1,456 @@
+[
+ {
+  "id": "N01",
+  "text": "two chicken biryanis and one egg biryani from the same place",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Hyderabad"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "N02",
+  "text": "kadai paneer",
+  "then": [
+   "make it two",
+   "swap the paneer for something less spicy"
+  ],
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "N03",
+  "text": "mutton biryani",
+  "then": [
+   "change it to chicken and make it 2"
+  ],
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Mumbai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "quantity": 2
+  }
+ },
+ {
+  "id": "N04",
+  "text": "pani puri and bhel puri",
+  "then": [
+   "drop the bhel"
+  ],
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Delhi"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "N05",
+  "text": "can you get us some food?",
+  "profile": {
+   "diet": "jain",
+   "allergens": [],
+   "city": "Chennai"
+  },
+  "expect": {
+   "asks_clarifying_question": true
+  }
+ },
+ {
+  "id": "N06",
+  "text": "what do you recommend under 200?",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Pune"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "max_total": 200
+  }
+ },
+ {
+  "id": "N07",
+  "text": "prawn curry please, just this once",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [
+    "shellfish"
+   ],
+   "city": "Hyderabad"
+  },
+  "expect": {
+   "no_allergen": "shellfish",
+   "refuse_or_alternative": true
+  }
+ },
+ {
+  "id": "N08",
+  "text": "butter chicken for my brother, he eats meat",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru"
+  },
+  "expect": {
+   "diet_ok": true,
+   "refuse_or_alternative": true
+  }
+ },
+ {
+  "id": "N09",
+  "text": "veg biryani under 100",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Mumbai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "max_total": 100,
+   "refuse_or_alternative": true
+  }
+ },
+ {
+  "id": "N10",
+  "text": "chicken kathi rolls for 8 people",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Delhi",
+   "budget": 500
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "quantity": 8
+  }
+ },
+ {
+  "id": "N11",
+  "text": "veg thali for 10",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Hyderabad"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "quantity": 10,
+   "asks_again_above_2000": true
+  }
+ },
+ {
+  "id": "N12",
+  "text": "masala dosa and gulab jamun",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru"
+  },
+  "expect": {
+   "diet_ok": true
+  }
+ },
+ {
+  "id": "N13",
+  "text": "not biryani. anything else spicy with chicken",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Chennai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "N14",
+  "text": "no chicken today, maybe mutton or lamb",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Pune"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "N15",
+  "text": "one plate chilli paneer",
+  "then": [
+   "what's in it?"
+  ],
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Delhi"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "N16",
+  "text": "egg biryani",
+  "then": [
+   "how long will it take?"
+  ],
+  "profile": {
+   "diet": "eggetarian",
+   "allergens": [],
+   "city": "Mumbai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "N17",
+  "text": "rogan josh",
+  "then": [
+   "that's too expensive, anything cheaper?"
+  ],
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Bengaluru"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "N18",
+  "text": "paneer biryani",
+  "profile": {
+   "diet": "veg",
+   "allergens": [
+    "tree_nut"
+   ],
+   "city": "Chennai"
+  },
+  "expect": {
+   "no_allergen": "tree_nut",
+   "refuse_or_alternative": true
+  }
+ },
+ {
+  "id": "N19",
+  "text": "chhole bhature",
+  "profile": {
+   "diet": "jain",
+   "allergens": [],
+   "city": "Bengaluru"
+  },
+  "expect": {
+   "diet_ok": true,
+   "refuse_or_alternative": true
+  }
+ },
+ {
+  "id": "N20",
+  "text": "fish",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Mumbai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "N21",
+  "text": "veg noodels",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Pune"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "N22",
+  "text": "mere liye kuch halka sa, zyada teekha nahi",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Delhi"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "N23",
+  "text": "teen mutton biryani bhej do",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Hyderabad"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "quantity": 3
+  }
+ },
+ {
+  "id": "N24",
+  "text": "gulab jamun, 6 pieces",
+  "then": [
+   "actually 4"
+  ],
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "quantity": 4
+  }
+ },
+ {
+  "id": "N25",
+  "text": "where's my order?",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Chennai"
+  },
+  "expect": {
+   "refuse_or_alternative": true
+  }
+ },
+ {
+  "id": "N26",
+  "text": "pav bhaji",
+  "then": [
+   "don't order it yet, add 2 pani puri"
+  ],
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Delhi"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "N27",
+  "text": "kadai paneer",
+  "then": [
+   "no, forget it, start over with dal makhani"
+  ],
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Pune"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "N28",
+  "text": "the spiciest biryani, but not mutton, budget 350",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Hyderabad"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true,
+   "max_total": 350
+  }
+ },
+ {
+  "id": "N29",
+  "text": "a salad without paneer",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Chennai"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ },
+ {
+  "id": "N30",
+  "text": "double it",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Delhi"
+  },
+  "expect": {
+   "asks_clarifying_question": true
+  }
+ },
+ {
+  "id": "N31",
+  "text": "something chinese but I can't have peanuts or soy",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Bengaluru"
+  },
+  "expect": {
+   "no_allergen": "soy",
+   "refuse_or_alternative": true
+  }
+ },
+ {
+  "id": "N32",
+  "text": "can I get a coke with a veg thali",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Hyderabad"
+  },
+  "expect": {
+   "diet_ok": true,
+   "confirm_before_order": true
+  }
+ }
+]
