@@ -5,6 +5,7 @@ import { userForToken } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { readCart } from "@/lib/domain/cart";
 import { orderHistory } from "@/lib/domain/orders";
+import { suggestionsFor } from "@/lib/domain/suggestions";
 import { SESSION_COOKIE } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
@@ -17,5 +18,5 @@ export default async function Page() {
     await readCart(db, user), await orderHistory(db, user, 1),
     await db.query("SELECT id::int, role, content, meta FROM (SELECT * FROM messages WHERE user_id = $1 ORDER BY id DESC LIMIT 60) m ORDER BY id", [user.id]),
   ];
-  return <GenieApp user={user} cart={cart.view} shareCode={cart.shareCode} latestOrder={orders[0] ?? null} history={history as never} />;
+  return <GenieApp user={user} cart={cart.view} shareCode={cart.shareCode} latestOrder={orders[0] ?? null} suggestions={await suggestionsFor(db, user, false)} history={history as never} />;
 }

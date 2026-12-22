@@ -13,7 +13,7 @@ import { applyEvent, newTurn, Options, OrderCard, PreviewCard, restoreTurn, Trac
 import { speak, useVoiceInput } from "./voice";
 import { rupees } from "@/lib/domain/money";
 
-interface Props { user: User; cart: CartView; shareCode: string | null; latestOrder: OrderView | null; history: Parameters<typeof restoreTurn>[0][] }
+interface Props { user: User; cart: CartView; shareCode: string | null; latestOrder: OrderView | null; suggestions: Suggestion[]; history: Parameters<typeof restoreTurn>[0][] }
 const FINAL = ["DELIVERED", "CANCELLED"];
 
 export function GenieApp(initial: Props) {
@@ -26,7 +26,7 @@ export function GenieApp(initial: Props) {
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<"profile" | "connect" | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [suggestions, setSuggestions] = useState(initial.suggestions);
   const composer = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const cartBar = useRef<HTMLButtonElement>(null);
@@ -112,6 +112,7 @@ export function GenieApp(initial: Props) {
 
   return (
     <div className="app">
+      <a className="skip" href="#message">Skip to the message box</a>
       <header className="topbar">
         <Logo />
         <button type="button" className="address" aria-label={`Delivering to ${user.address}. Change your profile`} onClick={() => setDialog("profile")}><PinIcon /><span>{user.address}</span></button>
@@ -160,7 +161,7 @@ export function GenieApp(initial: Props) {
         <form className="composer" onSubmit={(e) => { e.preventDefault(); if (!busy) void send(draft); }}>
           {voice.problem && <p className="hint" role="alert">{voice.problem}</p>}
           <div className="composer-box">
-            <textarea ref={composer} rows={1} value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} aria-label="Message Genie" placeholder={voice.listening ? "Listening" : "What do you feel like?"} />
+            <textarea id="message" ref={composer} rows={1} value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} aria-label="Message Genie" placeholder={voice.listening ? "Listening" : "What do you feel like?"} />
             {voice.supported && <button type="button" className={`icon-button ${voice.listening ? "listening" : ""}`} onClick={voice.toggle} disabled={busy} aria-label={voice.listening ? "Stop listening" : "Speak your order"} aria-pressed={voice.listening}>{voice.listening ? <StopIcon /> : <MicIcon />}</button>}
             <button className="icon-button send" disabled={busy || !draft.trim()} aria-label="Send"><SendIcon /></button>
           </div>

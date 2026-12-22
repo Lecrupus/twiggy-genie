@@ -10,11 +10,11 @@ const cache = new Map<string, { at: number; weather: Weather | null }>();
 /** Open-Meteo, no key needed. It gets the city centre, never the user's address, and Genie works fine without it. */
 async function weatherIn(city: string): Promise<Weather | null> {
   const hit = cache.get(city);
-  if (hit && Date.now() - hit.at < 30 * 60_000) return hit.weather;
+  if (hit && Date.now() - hit.at < (hit.weather ? 30 : 1) * 60_000) return hit.weather;
   const { lat, lng } = PLACES[city]![0]!;
   let weather: Weather | null = null;
   try {
-    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,precipitation`, { signal: AbortSignal.timeout(1500) });
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,precipitation`, { signal: AbortSignal.timeout(4000) });
     const { current } = (await res.json()) as { current: { temperature_2m: number; precipitation: number } };
     weather = { temperature: Math.round(current.temperature_2m), raining: current.precipitation > 0.1 };
   } catch { /* no weather, no weather suggestion */ }
@@ -40,8 +40,9 @@ export function suggest(hour: number, weather: Weather | null, city: string, usu
   return out.slice(0, 4);
 }
 
-export async function suggestionsFor(sql: Sql, user: User) {
+/** Without the weather it is instant, so the page renders that first and asks again with it. */
+export async function suggestionsFor(sql: Sql, user: User, withWeather = true) {
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "numeric", hourCycle: "h23" }).format(new Date()));
-  const [weather, history] = [await weatherIn(user.city), await orderHistory(sql, user, 1)];
+  const [weather, history] = [withWeather ? await weatherIn(user.city) : null, await orderHistory(sql, user, 1)];
   return suggest(hour, weather, user.city, history.usual[0]);
 }
