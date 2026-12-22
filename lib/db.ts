@@ -45,6 +45,8 @@ async function connect(): Promise<Db & { exec(text: string): Promise<unknown> }>
   };
 }
 
+const DEMO_PASSWORD_HASH = "w6cTawlFB2dlI4GGZ1adIQ==:Aiom3YyyvOuAHU2YvILMKlPtj3j4CB3HazfSV+H7oE4=";
+
 async function seed(db: Db) {
   await db.tx(async (sql) => {
     // The lock stops two cold serverless instances from seeding at the same time.
@@ -66,6 +68,14 @@ async function seed(db: Db) {
          id text, restaurant_id text, name text, veg_type text, jain_friendly boolean, spice_level int,
          allergens jsonb, price int, prep_minutes int, rating float8)`,
       [JSON.stringify(dishes)],
+    );
+    // Public test logins, listed in the README. Password for all three: twiggy-demo
+    await sql.query(
+      `INSERT INTO users (kind, email, password_hash, name, diet, allergens, budget, city, address, lat, lng) VALUES
+         ('member', 'asha@twiggy.test', $1, 'Asha', 'veg', '{peanut}', 500, 'Bengaluru', 'Indiranagar, Bengaluru', 12.9784, 77.6408),
+         ('member', 'kabir@twiggy.test', $1, 'Kabir', 'nonveg', '{shellfish}', 800, 'Mumbai', 'Bandra West, Mumbai', 19.0596, 72.8295),
+         ('member', 'mehul@twiggy.test', $1, 'Mehul', 'jain', '{gluten}', 600, 'Hyderabad', 'Banjara Hills, Hyderabad', 17.4156, 78.4347)`,
+      [DEMO_PASSWORD_HASH],
     );
   });
 }

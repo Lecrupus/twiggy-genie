@@ -25,5 +25,14 @@
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "evals": "tsx evals/run.ts",
+    "tokens": "node scripts/tokens.mjs"
   }
 }

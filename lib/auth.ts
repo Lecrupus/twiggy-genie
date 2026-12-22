@@ -72,7 +72,7 @@ export const profileInput = z.object({
 });
 export const evalInput = z.object({
   diet: diet.default("nonveg"), allergens: allergens.nullish().transform((a) => a ?? []),
-  city: z.string().max(40).default(CITIES[0]!), budget: budget.optional().transform((b) => b ?? null),
+  city: z.string().max(40).default(CITIES[0]!), budget: budget.optional().transform((b) => b ?? null), area: z.string().max(60).optional(),
 });
 
 function place(input: { city: string; area?: string; address_line?: string }) {
@@ -102,12 +102,12 @@ export async function login(sql: Sql, input: z.infer<typeof loginInput>) {
 }
 
 /** A fresh, passwordless user for automated tests (the brief's POST /api/eval/token). */
-export async function createEvalUser(sql: Sql, input: z.infer<typeof evalInput>) {
+export async function createEvalUser(sql: Sql, input: z.infer<typeof evalInput>, name = "Test user") {
   const at = place(input);
   const [user] = await sql.query<{ id: string }>(
     `INSERT INTO users (kind, name, diet, allergens, budget, city, address, lat, lng)
-     VALUES ('eval', 'Test user', $1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [input.diet, input.allergens, input.budget, at.city, at.address, at.lat, at.lng],
+     VALUES ('eval', $8, $1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [input.diet, input.allergens, input.budget, at.city, at.address, at.lat, at.lng, name],
   );
   return issueToken(sql, user!.id, "eval", "eval");
 }
