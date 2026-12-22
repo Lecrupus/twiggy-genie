@@ -2,8 +2,8 @@
 
 Order food by saying what you want, in Twiggy's own chat or from Claude, Cursor or any other MCP client. Every dish is checked against the user's diet and allergies in code, and nothing is ordered without a yes to a preview.
 
-**Live app:** https://YOUR-APP.vercel.app (open it and press "Start ordering"; no email needed)
-**MCP endpoint:** https://YOUR-APP.vercel.app/mcp
+**Live app:** https://twiggy-genie-kappa-one.vercel.app (open it and press "Start ordering"; no email needed)
+**MCP endpoint:** https://twiggy-genie-kappa-one.vercel.app/mcp
 
 | Piece | Where |
 |---|---|
@@ -16,7 +16,7 @@ Order food by saying what you want, in Twiggy's own chat or from Claude, Cursor 
 ## Get a test token
 
 ```bash
-curl -X POST https://YOUR-APP.vercel.app/api/eval/token \
+curl -X POST https://twiggy-genie-kappa-one.vercel.app/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # {"token":"twg_..."}
@@ -31,7 +31,7 @@ Each call creates a fresh user. Send the token to `/mcp` as `Authorization: Bear
 Try it with the MCP Inspector:
 
 ```bash
-npx @modelcontextprotocol/inspector --cli https://YOUR-APP.vercel.app/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-kappa-one.vercel.app/mcp --transport http \
   --header "Authorization: Bearer $TOKEN" --method tools/list
 ```
 
@@ -46,7 +46,7 @@ npx @modelcontextprotocol/inspector --cli https://YOUR-APP.vercel.app/mcp --tran
 In the app, "Connect an assistant" creates a personal token and shows ready-made settings. For Claude Code:
 
 ```bash
-claude mcp add --transport http twiggy https://YOUR-APP.vercel.app/mcp --header "Authorization: Bearer <token>"
+claude mcp add --transport http twiggy https://twiggy-genie-kappa-one.vercel.app/mcp --header "Authorization: Bearer <token>"
 ```
 
 Cursor takes the same URL and header in `mcp.json`. Claude Desktop connects through `mcp-remote`; the app shows the full block to paste.
@@ -127,7 +127,7 @@ The planner's cost is zero because it calls no model. There are no model results
 ```bash
 npm run evals                                   # 40 sample intents, on whatever the server is set up with
 npm run evals -- --engine=rules --set=heldout   # or --set=unseen
-npm run evals -- --url=https://YOUR-APP.vercel.app --save=no
+npm run evals -- --url=https://twiggy-genie-kappa-one.vercel.app --save=no
 ```
 
 ## Deploy
