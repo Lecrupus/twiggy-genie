@@ -30,7 +30,7 @@ flowchart LR
 ## One chat message
 
 1. `/api/genie` checks the session and reads the message with [understand.ts](lib/genie/understand.ts): dish, limits, allergies, quantity, or a yes or no.
-2. Allergies and limits stated in the chat are saved on the cart before anything else happens. From then on the domain layer enforces them, whatever the agent does.
+2. Allergies and limits stated in the chat are remembered for the conversation, and unsafe dishes already in the cart are removed. [session.ts](lib/genie/session.ts) adds them to every search and cart call, whether or not the model passes them. The cart stores them when a dish is added, so preview and order check them too.
 3. If the message is only a yes, and the previous reply was a preview, code calls `place_order` with that preview's confirmation id.
 4. Otherwise either the model or the rule-based planner works with the MCP tools. Each call is streamed to the browser as it starts and ends.
 5. If the cart changed, code calls `preview_order` and shows the card. The model can't skip this step.
