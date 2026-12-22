@@ -13,6 +13,8 @@ async function connect(): Promise<Db & { exec(text: string): Promise<unknown> }>
   if (url) {
     const { Pool } = await import("pg");
     const pool = new Pool({ connectionString: url, max: 5 });
+    // A hosted database that pauses when idle drops its open connections. The pool replaces them; without a listener the error is uncaught.
+    pool.on("error", (error) => console.warn("Idle database connection dropped:", error.message));
     return {
       query: async (text, params) => (await pool.query(text, params)).rows,
       // Sent as one message, this is one transaction, so two instances starting together take turns.
