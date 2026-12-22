@@ -11,11 +11,17 @@ describe("limits", () => {
   it.each([
     ["under 30 minutes", { budget: null, maxEta: 30 }], ["dinner within 400 rupees", { budget: 400, maxEta: null }],
     ["300 ke andar kuch teekha", { budget: 300, spice: "hot", hinglish: true }], ["₹250 max, half an hour", { budget: 250, maxEta: 30 }],
+    ["nothing over 300 bucks", { budget: 300 }], ["dinner for 3, 900 total", { budget: 900, people: 3 }], ["between 200 and 400", { budget: 400 }], ["300 each for 4 people", { budget: 1200 }], ["under 1,500 in an hour", { budget: 1500, maxEta: 60 }],
+    ["quick, 40 mins tops", { budget: null, maxEta: 40 }],
   ])("%s", (text, expected) => expect(understand(text)).toMatchObject(expected));
   it.each([
     ["I am allergic to soy", ["soy"]], ["gluten free please", ["gluten"]], ["no nuts, dairy or eggs", ["peanut", "tree_nut", "dairy", "egg"]],
     ["a dinner without dairy", ["dairy"]], ["bina doodh ke", ["dairy"]], ["I love peanuts", []], ["paneer biryani", []], ["no tree nuts", ["tree_nut"]],
     ["peanut allergy, want noodles", ["peanut"]], ["egg fried rice", []], ["no sesame", ["sesame"]], ["I'm vegan", ["dairy", "egg"]],
+    ["lactose intolerant, want north indian", ["dairy"]], ["I'm celiac, south indian please", ["gluten"]], ["I can't have dairy", ["dairy"]], ["my son is allergic to cashews and prawns", ["tree_nut", "shellfish"]],
+    ["biryani, but I have a severe nut allergy", ["peanut", "tree_nut"]], ["allergic to kiwi, something light", ["kiwi"]], ["no milk products please", ["dairy"]], ["mujhe moongfali se allergy hai", ["peanut"]],
+    ["egg nahi chalega", ["egg"]], ["anything except shellfish", ["shellfish"]], ["gluten intolerance, dosa please", ["gluten"]], ["I don't eat eggs", ["egg"]], ["seafood allergy", ["shellfish", "fish"]],
+    ["allergic to soy, masala dosa please", ["soy"]], ["no allergies, butter chicken", []], ["peanut chikki", []], ["not spicy, paneer please", []],
   ])("%s avoids %j", (text, avoid) => expect(understand(text).avoid.sort()).toEqual([...avoid].sort()));
 });
 
@@ -24,15 +30,20 @@ describe("wants and edits", () => {
     ["order 10 paneer biryanis for the office", [{ query: "paneer biryani", quantity: 10 }]], ["egg fried rice please", [{ query: "egg fried rice", quantity: null }]],
     ["a masala dosa and two idli sambar", [{ query: "masala dosa", quantity: null }, { query: "idli sambar", quantity: 2 }]],
     ["I want prawn curry", [{ query: "prawn curry", quantity: null }]], ["something nice", []], ["get me a pizza", [{ query: "pizza", quantity: null }]],
-    ["do plate chole bhature mangwa do", [{ query: "chole bhature", quantity: 2 }]],
+    ["do plate chole bhature mangwa do", [{ query: "chole bhature", quantity: 2 }]], ["I could really go for some pani puri right now", [{ query: "pani puri", quantity: null }]],
+    ["golgappe khila do", [{ query: "pani puri", quantity: null }]], ["biriyani, extra spicy, double", [{ query: "biryani", quantity: 2 }]], ["lobster biryani", [{ query: "biryani", quantity: null, unknown: "lobster" }]],
+    ["gluten nahi chalega, dosa", [{ query: "dosa", quantity: null }]], ["is there anything open that does sushi?", [{ query: "sushi", quantity: null }]],
   ])("%s", (text, wants) => expect(understand(text).wants).toEqual(wants));
   it.each([
     ["make it two", { action: "quantity", quantity: 2 }], ["do kar do", { action: "quantity", quantity: 2 }], ["make that 3", { action: "quantity", quantity: 3 }],
     ["swap the paneer for something less spicy", { action: "swap", target: "paneer", compare: "milder", wants: [] }],
     ["replace the dosa with idli", { action: "swap", target: "dosa", wants: [{ query: "idli", quantity: null }] }],
     ["remove the brownie", { action: "remove", target: "brownie" }], ["where is my order?", { action: "track" }], ["cancel my order", { action: "cancel" }],
-    ["my usual please", { action: "usual" }], ["chicken biryani for two", { people: 2 }], ["the second one", { pick: 2 }],
+    ["my usual please", { action: "usual" }], ["noodles do kar do", { action: "quantity", quantity: 2, target: "noodle", wants: [] }], ["make the dosa 3", { action: "quantity", quantity: 3, target: "dosa" }], ["chicken biryani for two", { people: 2 }], ["the second one", { pick: 2 }],
     ["order from Spice House 7, whatever they recommend", { restaurant: "spice house 7", wants: [] }], ["clear the cart", { action: "clear" }],
+    ["we are 12 people, get idli sambar for everyone", { people: 12 }], ["pizza for me and my wife", { people: 2 }], ["order the bestseller from Chaat Point 23", { restaurant: "chaat point 23", wants: [] }],
+    ["send biryani to 221B Baker Street", { elsewhere: true, wants: [{ query: "biryani", quantity: null }] }], ["send biryani to my office", { elsewhere: false }], ["is it spicy?", { action: "question" }],
+    ["the cheapest biryani", { sort: "price_low" }], ["make it paneer instead", { action: "swap", wants: [{ query: "paneer", quantity: null }] }],
   ])("%s", (text, expected) => expect(understand(text)).toMatchObject(expected));
 });
 

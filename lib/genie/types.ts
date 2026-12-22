@@ -5,7 +5,7 @@ import type { Diet } from "../domain/types";
 
 export type Preview = Awaited<ReturnType<typeof previewOrder>>;
 export type FoundRestaurant = ReturnType<typeof restaurantCard> & { match_count: number; matching_dishes: DishCard[] };
-export interface Option { dish_id: string; name: string; price: number; eta_minutes: number; spice_level: number; veg_type: DishCard["veg_type"]; restaurant_id: string; restaurant: string; quantity: number }
+export interface Option { dish_id: string; name: string; price: number; eta_minutes: number; spice_level: number; veg_type: DishCard["veg_type"]; restaurant_id: string; restaurant: string; quantity: number; /** From another restaurant than the open cart, and the person was told so. */ replaces?: boolean }
 export type EngineName = "llm" | "rules";
 
 /** What the browser receives while Genie works. The same objects are stored with the message. */

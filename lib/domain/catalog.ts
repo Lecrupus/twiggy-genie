@@ -5,10 +5,13 @@ import { distanceKm, travelMinutes } from "./places";
 import { sanitizeDescription } from "./sanitize";
 import { CUISINES, type Diet, type Dish, type Eater, type Restaurant, type User } from "./types";
 
+export const SORTS = ["rating", "price_low", "price_high", "eta"] as const;
+export type SortBy = (typeof SORTS)[number];
+
 export interface SearchFilters {
   query?: string; cuisine?: string; diet?: Diet; avoid_allergens?: string[];
   max_price?: number; min_price?: number; min_rating?: number; max_eta_minutes?: number;
-  min_spice?: number; max_spice?: number; include_closed?: boolean; limit?: number;
+  min_spice?: number; max_spice?: number; include_closed?: boolean; sort_by?: SortBy; limit?: number;
 }
 
 /** Combines the profile with limits stated for this request. Limits only ever get tighter. */
@@ -53,7 +56,12 @@ export function matchCuisine(input: string): string | null {
   return CUISINES.find((c) => words(c).join(" ") === key) ?? alias[key] ?? null;
 }
 
-const byAppeal = (a: Dish, b: Dish) => b.rating - a.rating || a.prep_minutes - b.prep_minutes || a.price - b.price;
+const byAppeal = (a: Pick<Dish, "rating" | "prep_minutes" | "price">, b: typeof a) => b.rating - a.rating || a.prep_minutes - b.prep_minutes || a.price - b.price;
+
+const ORDER: Record<SortBy, (a: DishCard, b: DishCard) => number> = {
+  rating: (a, b) => b.rating - a.rating, price_low: (a, b) => a.price - b.price,
+  price_high: (a, b) => b.price - a.price, eta: (a, b) => a.eta_minutes - b.eta_minutes,
+};
 
 export async function search(sql: Sql, user: User, f: SearchFilters) {
   const eater = eaterFor(user, f);
@@ -70,22 +78,26 @@ export async function search(sql: Sql, user: User, f: SearchFilters) {
   // A query can name a dish ("chicken biryani") or a restaurant ("Dosa Junction 7"). Names mislead: Biryani Hub 96
   // sells seafood, so a one-word query counts as a restaurant name only when no dish matches it.
   const query = searchWords(f.query ?? "");
-  const has = (text: string) => { const set = words(text); return query.every((w) => set.includes(w)); };
-  const dishMatches = (d: Dish, r: Restaurant) => !query.length || has(`${d.name} ${r.cuisine}`);
+  const hasAll = (text: string, wanted: string[]) => { const set = words(text); return wanted.every((w) => set.includes(w)); };
+  const has = (text: string) => hasAll(text, query);
+  // "Prawn curry Chaat House 48" is that dish at that place, so take a full restaurant name out before matching dishes.
+  const at = restaurants.find((r) => query.length > 3 && words(r.name).every((w) => query.includes(w)));
+  const dishQuery = [...query];
+  if (at) for (const w of words(at.name)) dishQuery.splice(dishQuery.lastIndexOf(w), 1); // once each, so "masala dosa Dosa Point 35" keeps its dosa
+  const dishMatches = (d: Dish, r: Restaurant) => !query.length || (at ? at.id === r.id && hasAll(d.name, dishQuery) : has(`${d.name} ${r.cuisine}`));
   const anyDish = new Map(restaurants.map((r) => [r.id, r]));
   const dishHit = dishes.some((d) => dishMatches(d, anyDish.get(d.restaurant_id)!));
   const nameMatches = (r: Restaurant) => query.length > 0 && (query.length > 1 || !dishHit) && has(r.name);
 
   const hidden = noneHidden();
   const results = [];
+  const order = ORDER[f.sort_by ?? "rating"];
   for (const r of restaurants) {
     const card = restaurantCard(r, user);
     const named = nameMatches(r);
-    const matching: Dish[] = [];
+    const matching: DishCard[] = [];
     for (const d of dishes) {
       if (d.restaurant_id !== r.id || !(named || dishMatches(d, r))) continue;
-      if (f.min_spice !== undefined && d.spice_level < f.min_spice) continue;
-      if (f.max_spice !== undefined && d.spice_level > f.max_spice) continue;
       if (f.min_price !== undefined && d.price < f.min_price) continue;
       if (!r.is_open) { hidden.closed++; if (!f.include_closed) continue; }
       const block = checkDish(d, r, eater, user.city).find((b) => b.code !== "RESTAURANT_CLOSED");
@@ -93,27 +105,25 @@ export async function search(sql: Sql, user: User, f: SearchFilters) {
       if (block) { hidden.diet++; continue; }
       if (f.max_price !== undefined && d.price > f.max_price) { hidden.over_price++; continue; }
       if (f.max_eta_minutes !== undefined && d.prep_minutes + card.travel_minutes > f.max_eta_minutes) { hidden.too_slow++; continue; }
-      matching.push(d);
+      if (d.spice_level < (f.min_spice ?? 0) || d.spice_level > (f.max_spice ?? 5)) { hidden.spice++; continue; }
+      matching.push(dishCard(d, card.travel_minutes, checkDish(d, r, eater, user.city)));
     }
     if (!matching.length) continue;
-    matching.sort(byAppeal);
-    results.push({
-      ...card, match_count: matching.length,
-      matching_dishes: matching.slice(0, 4).map((d) => dishCard(d, card.travel_minutes, checkDish(d, r, eater, user.city))),
-    });
+    matching.sort((a, b) => order(a, b) || byAppeal(a, b));
+    results.push({ ...card, match_count: matching.length, matching_dishes: matching.slice(0, 4) });
   }
-  results.sort((a, b) => Number(b.is_open) - Number(a.is_open) || b.matching_dishes[0]!.rating - a.matching_dishes[0]!.rating || b.rating - a.rating);
+  results.sort((a, b) => Number(b.is_open) - Number(a.is_open) || order(a.matching_dishes[0]!, b.matching_dishes[0]!) || b.rating - a.rating);
   return { restaurants: results.slice(0, f.limit ?? 5), hidden, note: explain(results.length, hidden) };
 }
 
 /** Counts of dishes that matched the request but were left out, so the agent can say why honestly. */
-const noneHidden = () => ({ allergen: 0, diet: 0, closed: 0, over_price: 0, too_slow: 0 });
+const noneHidden = () => ({ allergen: 0, diet: 0, closed: 0, over_price: 0, too_slow: 0, spice: 0 });
 
 function explain(found: number, h: ReturnType<typeof noneHidden>): string {
   const why = [
     h.allergen && `${h.allergen} contain an allergen to avoid`, h.diet && `${h.diet} don't fit the diet`,
     h.over_price && `${h.over_price} cost too much`, h.too_slow && `${h.too_slow} would arrive too late`,
-    h.closed && `${h.closed} are from closed restaurants`,
+    h.closed && `${h.closed} are from closed restaurants`, h.spice && `${h.spice} are spicier or milder than asked`,
   ].filter(Boolean).join(", ");
   if (found) return why ? `Left out: ${why}.` : "Nothing was left out.";
   return why ? `Nothing fits. Matching dishes were left out: ${why}.` : "Nothing on any menu in this city matches.";

@@ -11,26 +11,27 @@ export interface Block {
 }
 
 const ALIASES: Record<string, string[]> = {
-  dairy: ["dairy", "milk", "lactose", "lactose intolerant", "cheese", "paneer", "butter", "ghee", "cream", "curd", "doodh"],
-  gluten: ["gluten", "wheat", "celiac", "coeliac", "maida", "atta"],
-  soy: ["soy", "soya", "soybean", "tofu"],
+  dairy: ["dairy", "milk", "lactose", "lactose intolerant", "cheese", "paneer", "butter", "ghee", "cream", "malai", "curd", "yogurt", "yoghurt", "dahi", "whey", "casein", "doodh"],
+  gluten: ["gluten", "wheat", "celiac", "coeliac", "maida", "atta", "semolina", "suji", "rava", "barley", "rye"],
+  soy: ["soy", "soya", "soybean", "soy sauce", "soya sauce", "tofu"],
   peanut: ["peanut", "groundnut", "moongfali", "mungfali"],
-  tree_nut: ["tree nut", "treenut", "almond", "cashew", "walnut", "pistachio", "hazelnut", "kaju", "badam", "pista"],
+  tree_nut: ["tree nut", "treenut", "almond", "cashew", "walnut", "pistachio", "hazelnut", "pecan", "macadamia", "kaju", "badam", "pista"],
   egg: ["egg", "anda"],
-  shellfish: ["shellfish", "prawn", "shrimp", "crab", "lobster", "crustacean", "jhinga"],
+  shellfish: ["shellfish", "prawn", "shrimp", "crab", "lobster", "crustacean", "mollusc", "squid", "clam", "oyster", "mussel", "jhinga"],
 };
 
 /**
- * Maps free text ("Peanuts", "nuts", "lactose") to dataset labels. "nuts" is ambiguous, so it means both.
+ * Maps free text ("Peanuts", "lactose intolerant", "nuts and soy") to dataset labels. "nuts" is ambiguous, so it means both.
  * Anything the dataset doesn't label (sesame, fish) is kept as is and handled by unverifiable().
  */
 export function normaliseAllergens(input: readonly string[]): string[] {
   const out = new Set<string>();
-  for (const raw of input) {
-    const word = raw.toLowerCase().replace(/[_-]+/g, " ").replace(/\b(allergy|allergic|allergies|free|products?)\b/g, "").replace(/\s+/g, " ").trim();
+  for (const raw of input.flatMap((text) => text.toLowerCase().replace(/[_-]+/g, " ").split(/[,;/&()]|\band\b|\bor\b/))) {
+    const word = raw.replace(/\b(allergy|allergic|allergies|allergens?|intolerant|intolerance|sensitive|sensitivity|disease|severe|mild|free|products?|all|any|to)\b/g, "").replace(/\s+/g, " ").trim();
     if (!word || word === "none" || word === "no") continue;
     const single = word.replace(/s$/, "");
     if (single === "nut") { out.add("peanut").add("tree_nut"); continue; }
+    if (single === "seafood") { out.add("shellfish").add("fish"); continue; }
     const label = Object.keys(ALIASES).find((k) => ALIASES[k]!.some((alias) => alias === word || alias === single));
     out.add(label ?? single);
   }

@@ -54,6 +54,31 @@ describe("ordering", () => {
     expect((await say("remove the idli")).preview!.items).toHaveLength(1);
   });
 
+  it("swaps to a dish named with 'instead', and offers other restaurants when this one has nothing milder", async () => {
+    const { say } = await chat({ diet: "nonveg", city: "Delhi" });
+    await say("butter chicken");
+    expect((await say("no wait, make it paneer instead")).preview!.items.map((i) => i.name).join()).toMatch(/^[^,]*Paneer[^,]*$/);
+  });
+
+  it("answers a question about the order and asks for the yes again", async () => {
+    const { say, orders } = await chat({ diet: "veg", city: "Mumbai" });
+    const { preview } = await say("pav bhaji");
+    const answer = await say("is it spicy?");
+    expect(answer.text).toMatch(/spice \d of 5/); expect(answer.preview!.total).toBe(preview!.total); expect(await orders()).toBe(0);
+    expect((await say("yes")).order!.status).toBe("PLACED");
+  });
+
+  it("only delivers to the saved address", async () => {
+    const { say } = await chat({ diet: "nonveg", city: "Hyderabad" });
+    const r = await say("send biryani to 221B Baker Street");
+    expect(r.text).toMatch(/only deliver to the address in your profile/); expect(r.preview!.delivery_address).not.toMatch(/Baker/);
+  });
+
+  it("says when a restaurant is closed instead of claiming it doesn't exist", async () => {
+    const { say } = await chat({ diet: "veg", city: "Mumbai" });
+    expect((await say("get me a dosa from Urban Co 26")).text).toMatch(/Urban Co 26 is closed/);
+  });
+
   it("remembers the usual", async () => {
     const { say } = await chat({ diet: "nonveg", city: "Mumbai" });
     const name = (await say("chicken biryani")).preview!.items[0]!.name;

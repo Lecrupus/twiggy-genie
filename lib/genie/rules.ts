@@ -1,25 +1,29 @@
 import type { User } from "../domain/types";
 import { label } from "../domain/guardrails";
-import { words, type DishCard } from "../domain/catalog";
+import { words, type DishCard, type SortBy } from "../domain/catalog";
 import type { CartView } from "../domain/cart";
 import type { OrderView } from "../domain/orders";
 import type { ToolSession } from "./session";
 import type { FoundRestaurant, GenieEvent, GenieState, Option } from "./types";
 import { isTooVague, type Understood, type Want } from "./understand";
+import { closestCuisine } from "./vocabulary";
 
 /**
  * Genie without a language model: a planner that maps an understood message to tool calls.
  * It is the fallback when no LLM is configured, or the provider is rate limited or down.
  */
-interface Turn { u: Understood; user: User; state: GenieState; tools: ToolSession; cart: CartView; emit: (e: GenieEvent) => void }
-interface Search { restaurants: FoundRestaurant[]; hidden: Record<"allergen" | "diet" | "closed" | "over_price" | "too_slow", number>; note: string }
+interface Turn { u: Understood; user: User; state: GenieState; tools: ToolSession; cart: CartView; emit: (e: GenieEvent) => void; menus: Map<string, DishCard[]> }
+interface Search { restaurants: FoundRestaurant[]; hidden: Record<"allergen" | "diet" | "closed" | "over_price" | "too_slow" | "spice", number>; note: string }
 
 const toOption = (r: FoundRestaurant, d: DishCard, quantity: number): Option => ({
   dish_id: d.id, name: d.name, price: d.price, eta_minutes: d.eta_minutes, spice_level: d.spice_level, veg_type: d.veg_type, restaurant_id: r.id, restaurant: r.name, quantity,
 });
 const matches = (name: string, query: string) => { const set = words(name); return words(query).every((w) => set.includes(w)); };
+/** Words the person didn't say: "masala dosa" should find Masala Dosa (Large) before Mysore Masala Dosa. */
+const surplus = (name: string, query: string) => (query ? (words(query).length > 1 ? 1 : 0.2) * (words(baseName(name)).length - words(query).length) + (name.endsWith(")") ? 0.2 : 0) : 0);
 
-export async function runRules(turn: Turn): Promise<string> {
+export async function runRules(input: Omit<Turn, "menus">): Promise<string> {
+  const turn: Turn = { ...input, menus: new Map() };
   const { u, state, cart, tools } = turn;
   const say = (english: string, hinglish: string) => (state.hinglish ? hinglish : english);
 
@@ -43,6 +47,7 @@ export async function runRules(turn: Turn): Promise<string> {
       turn.emit({ type: "order", order: r.data });
       return say(`Cancelled. Order ${r.data.order_id} won't be made.`, `Cancel ho gaya. Order ${r.data.order_id} nahi banega.`);
     }
+    case "checkout":
     case "view_cart": {
       const r = await tools.call<CartView>("view_cart");
       if (!r.data.items?.length) return say("Your cart is empty. What do you feel like eating?", "Cart khali hai. Kya khaoge?");
@@ -52,10 +57,11 @@ export async function runRules(turn: Turn): Promise<string> {
       for (const item of cart.items) await tools.call("update_cart", { dish_id: item.dish_id, quantity: 0 });
       return say("Your cart is empty now. What would you like instead?", "Cart khali kar diya. Ab kya chahiye?");
     }
+    case "question": if (cart.items.length) return describe(turn, say); break;
     case "usual": return usual(turn, say);
     case "quantity": case "more": return changeQuantity(turn, say);
     case "remove": return remove(turn, say);
-    case "swap": return swap(turn, say);
+    case "swap": if (cart.items.length) return swap(turn, say);
   }
 
   // "Yes, replace it" and "the second one" answer something Genie offered in the previous turn.
@@ -76,6 +82,7 @@ export async function runRules(turn: Turn): Promise<string> {
 
   // "Something less spicy" with a cart open is about the cart.
   if (u.compare && !u.wants.length && cart.items.length) return swap(turn, say);
+  if (u.people && isTooVague(u) && cart.items.length) return changeQuantity({ ...turn, u: { ...u, quantity: u.people } }, say); // "for 6 people"
   if (isTooVague(u)) return state.asked ? surprise(turn, say) : clarify(turn, say);
   return order(turn, say);
 }
@@ -107,43 +114,59 @@ async function order(turn: Turn, say: Say): Promise<string> {
   const { u, user, state, tools, cart } = turn;
   const [first, ...rest] = u.wants.length ? u.wants : [{ query: "", quantity: null } as Want];
   const quantity = first!.quantity ?? u.people ?? u.quantity ?? 1;
+  const unknown = u.wants.map((w) => w.unknown).filter(Boolean).join(", ");
+  const note = unknown ? say(`No menu here mentions "${unknown}", so I went by ${first!.query}. `, `Menu mein "${unknown}" nahi hai, toh ${first!.query} dekha. `) : "";
 
   // Adding to an open cart: stay with the same restaurant when it has the dish.
   if (cart.restaurant && u.wants.length) {
     const here = await fromMenu(turn, cart.restaurant.id, first!.query);
-    if (here) return addAll(turn, { ...here, restaurant_id: cart.restaurant.id, restaurant: cart.restaurant.name, quantity } as Option & DishCard, quantity, rest, say);
+    if (here) return note + (await addAll(turn, { ...here, restaurant_id: cart.restaurant.id, restaurant: cart.restaurant.name, quantity } as Option & DishCard, quantity, rest, say));
   }
 
   const limits = {
     max_price: state.budget !== null ? Math.max(1, Math.floor(state.budget / quantity)) : undefined, max_eta_minutes: state.maxEta ?? undefined,
-    min_spice: u.spice === "hot" ? 3 : undefined, max_spice: u.spice === "mild" ? 1 : undefined, diet: u.diet ?? undefined,
+    min_spice: u.spice === "hot" ? 3 : undefined, max_spice: u.spice === "mild" ? 1 : u.compare === "milder" || u.light ? 2 : undefined,
+    diet: u.diet ?? undefined, sort_by: u.sort ?? undefined,
   };
   const what = { query: [first!.query, u.restaurant].filter(Boolean).join(" ") || undefined, cuisine: u.cuisine ?? (u.light && !first!.query && !u.restaurant ? "Healthy" : undefined) };
   let { data: found } = await tools.call<Search>("search_restaurants", { ...what, ...limits, limit: 8 });
   if (!found.restaurants?.length && u.light && what.cuisine === "Healthy") found = (await tools.call<Search>("search_restaurants", { ...limits, max_spice: 1, limit: 8 })).data;
 
-  if (!found.restaurants?.length) return u.restaurant ? unknownRestaurant(turn, u.restaurant, say) : nothingFits(turn, first!.query, quantity, limits, found, say);
+  if (!found.restaurants?.length) return u.restaurant ? notAtRestaurant(turn, u.restaurant, first!.query, say) : note + (await nothingFits(turn, first!.query, quantity, limits, found, say));
 
-  const ranked = rank(found.restaurants, first!.query, user.budget, quantity);
-  const best = ranked[0]!;
+  const ranked = rank(found.restaurants, first!.query, user.budget, quantity, u.sort);
+  const best = rest.length ? await sellsAll(turn, ranked, rest) : ranked[0]!;
   state.options = distinct(ranked.slice(1), best).slice(0, 3);
   if (cart.restaurant && cart.restaurant.id !== best.restaurant_id) {
     state.replaceWith = { dish_id: best.dish_id, quantity };
     state.options = [];
-    return say(
+    return note + say(
       `${best.name} from ${best.restaurant} looks right (₹${best.price}, ${best.eta_minutes} min), but your cart has food from ${cart.restaurant.name}. Shall I replace the cart?`,
       `${best.restaurant} ka ${best.name} sahi rahega (₹${best.price}, ${best.eta_minutes} min), par cart mein ${cart.restaurant.name} ka khana hai. Cart badal doon?`,
     );
   }
-  return addAll(turn, best, quantity, rest, say);
+  return note + (await addAll(turn, best, quantity, rest, say));
 }
 
-/** Highest rated first, but a dish inside the usual budget beats one that isn't, and "biryani" beats "biryani (combo)". */
-function rank(restaurants: FoundRestaurant[], query: string, budget: number | null, quantity: number): Option[] {
+/** One order comes from one restaurant, so for "a dosa and a medu vada" prefer a place that sells both. */
+async function sellsAll(turn: Turn, ranked: Option[], rest: Want[]): Promise<Option> {
+  let best = ranked[0]!, most = -1;
+  for (const option of ranked.filter((o, i) => ranked.findIndex((x) => x.restaurant_id === o.restaurant_id) === i).slice(0, 4)) {
+    let count = 0;
+    for (const want of rest) if (await fromMenu(turn, option.restaurant_id, want.query)) count++;
+    if (count > most) { best = option; most = count; }
+    if (count === rest.length) break;
+  }
+  return best;
+}
+
+/** Highest rated first unless asked otherwise, but the dish that was named beats a longer name, and the usual budget beats going over it. */
+function rank(restaurants: FoundRestaurant[], query: string, budget: number | null, quantity: number, sort: SortBy | null = null): Option[] {
   const cost = (d: DishCard) => (budget !== null && d.price * quantity > budget ? 1 : 0);
-  const extra = (d: DishCard) => (query ? Math.min(2, words(d.name).length - words(query).length) : 0);
+  const asked = (a: DishCard, b: DishCard) => (sort === "price_low" ? a.price - b.price : sort === "price_high" ? b.price - a.price : sort === "eta" ? a.eta_minutes - b.eta_minutes : 0);
+  const score = (r: FoundRestaurant, d: DishCard) => d.rating * 2 + r.rating - surplus(d.name, query);
   return restaurants.flatMap((r) => r.matching_dishes.map((d) => ({ r, d })))
-    .sort((a, b) => cost(a.d) - cost(b.d) || b.d.rating * 2 + b.r.rating - extra(b.d) * 0.2 - (a.d.rating * 2 + a.r.rating - extra(a.d) * 0.2) || a.d.eta_minutes - b.d.eta_minutes)
+    .sort((a, b) => asked(a.d, b.d) || cost(a.d) - cost(b.d) || score(b.r, b.d) - score(a.r, a.d) || a.d.eta_minutes - b.d.eta_minutes)
     .map(({ r, d }) => toOption(r, d, quantity));
 }
 const distinct = (options: Option[], ...seen: Option[]) => {
@@ -152,14 +175,18 @@ const distinct = (options: Option[], ...seen: Option[]) => {
 };
 const baseName = (name: string) => name.replace(/ \((Combo|Large|Regular|Special)\)$/, "");
 
-async function fromMenu({ tools, u }: Turn, restaurantId: string, query: string): Promise<(DishCard & { dish_id: string }) | null> {
-  const { ok, data } = await tools.call<{ dishes: DishCard[] }>("get_menu", { restaurant_id: restaurantId, only_orderable: true, diet: u.diet ?? undefined });
-  const dish = ok ? data.dishes.find((d) => matches(d.name, query)) : undefined;
+async function fromMenu({ tools, u, menus }: Turn, restaurantId: string, query: string): Promise<(DishCard & { dish_id: string }) | null> {
+  if (!menus.has(restaurantId)) {
+    const { ok, data } = await tools.call<{ dishes: DishCard[] }>("get_menu", { restaurant_id: restaurantId, only_orderable: true, diet: u.diet ?? undefined });
+    menus.set(restaurantId, ok ? data.dishes : []);
+  }
+  const dish = menus.get(restaurantId)!.filter((d) => matches(d.name, query)).sort((a, b) => surplus(a.name, query) - surplus(b.name, query))[0];
   return dish ? { ...dish, dish_id: dish.id } : null;
 }
 
 async function addAll(turn: Turn, main: Option, quantity: number, rest: Want[], say: Say): Promise<string> {
   const { tools, u, state } = turn;
+  if (turn.cart.items.length) state.options = []; // no more ideas once an order is taking shape
   let r = await tools.call<CartView>("add_to_cart", { dish_id: main.dish_id, quantity, diet: u.diet ?? undefined });
   if (!r.ok) return r.message;
   const missing: string[] = [];
@@ -168,31 +195,52 @@ async function addAll(turn: Turn, main: Option, quantity: number, rest: Want[], 
     const next = dish && (await tools.call<CartView>("add_to_cart", { dish_id: dish.dish_id, quantity: want.quantity ?? 1, diet: u.diet ?? undefined }));
     if (next && next.ok) r = next; else missing.push(want.query);
   }
-  const also = state.options.length ? say(` I also liked ${state.options.map((o) => `${o.name} (₹${o.price})`).join(", ")}.`, ` Aur bhi hai: ${state.options.map((o) => `${o.name} (₹${o.price})`).join(", ")}.`) : "";
+  const also = state.options.length ? say(` Also good: ${state.options.map((o) => `${o.name} (₹${o.price})`).join(", ")}.`, ` Aur bhi hai: ${state.options.map((o) => `${o.name} (₹${o.price})`).join(", ")}.`) : "";
   const gap = missing.length ? say(` ${main.restaurant} has no ${missing.join(" or ")} that suits you, so I left that out.`, ` ${main.restaurant} mein ${missing.join(" ya ")} nahi mila, toh chhod diya.`) : "";
   return added(r.data, say, main) + gap + also;
 }
 
 async function addOption(turn: Turn, option: Option, quantity: number, say: Say): Promise<string> {
   const { cart, state, tools } = turn;
-  if (cart.restaurant && cart.restaurant.id !== option.restaurant_id) {
+  if (!option.replaces && cart.restaurant && cart.restaurant.id !== option.restaurant_id) {
     state.replaceWith = { dish_id: option.dish_id, quantity };
     return say(`That's from ${option.restaurant}, and your cart has food from ${cart.restaurant.name}. Shall I replace the cart?`, `Yeh ${option.restaurant} ka hai, aur cart mein ${cart.restaurant.name} ka khana hai. Cart badal doon?`);
   }
-  const r = await tools.call<CartView>("add_to_cart", { dish_id: option.dish_id, quantity });
+  const r = await tools.call<CartView>("add_to_cart", { dish_id: option.dish_id, quantity, replace_cart: option.replaces });
   return r.ok ? added(r.data, say, option) : r.message;
 }
 
+/** Shows state.options and asks. If choosing one would empty the cart, that is said here, so the choice is also the consent. */
+function offerOptions({ state, cart, emit }: Turn, say: Say): string {
+  state.options = state.options.map((o) => ({ ...o, replaces: Boolean(cart.restaurant && cart.restaurant.id !== o.restaurant_id) }));
+  emit({ type: "options", options: state.options });
+  const switches = state.options.some((o) => o.replaces);
+  return say(
+    `These are safe for you and come closest. ${switches ? "They're from other restaurants, so choosing one replaces your cart. " : ""}Want one of them?`,
+    `Yeh safe hain aur sabse kareeb hain. ${switches ? "Doosre restaurant ke hain, toh cart badal jayega. " : ""}Inme se koi chahiye?`,
+  );
+}
+
+/** "Is it spicy?", "does this have nuts?": the facts on the label answer nearly all of these. */
+function describe({ cart }: Turn, say: Say): string {
+  return cart.items.map((i) => {
+    const kind = { veg: say("vegetarian", "veg"), egg: say("contains egg", "egg wala"), nonveg: say("non-vegetarian", "non-veg") }[i.veg_type];
+    const allergens = i.allergens.length ? say(`contains ${i.allergens.map(label).join(", ")}`, `ismein ${i.allergens.map(label).join(", ")} hai`) : say("none of the labelled allergens", "koi labelled allergen nahi");
+    return say(`${i.name}: spice ${i.spice_level} of 5, ${kind}, ${allergens}, ₹${i.price} each.`, `${i.name}: teekha ${i.spice_level}/5, ${kind}, ${allergens}, ₹${i.price}.`);
+  }).join(" ");
+}
+
 const listItems = (cart: CartView) => cart.items.map((i) => `${i.quantity} ${i.name}`).join(", ");
-/** The question itself ("shall I place it?") comes from code, after the preview. */
+/** The total, the time and the question itself ("shall I place it?") come from code, after the preview. */
 const added = (cart: CartView, say: Say, main?: Option) => main && cart.items.length === 1
-  ? say(`${main.name} from ${main.restaurant} fits: spice ${main.spice_level} of 5, about ${main.eta_minutes} minutes.`, `${main.restaurant} ka ${main.name} sahi hai: teekha ${main.spice_level}/5, lagbhag ${main.eta_minutes} minute.`)
+  ? say(`${cart.items[0]!.quantity > 1 ? `${cart.items[0]!.quantity} ` : ""}${main.name} from ${main.restaurant}, spice ${main.spice_level} of 5.`, `${main.restaurant} se ${cart.items[0]!.quantity} ${main.name}, teekha ${main.spice_level}/5.`)
   : say(`Your cart now has ${listItems(cart)}.`, `Cart mein ab ${listItems(cart)} hai.`);
 
 async function nothingFits(turn: Turn, query: string, quantity: number, limits: Record<string, unknown>, found: Search, say: Say): Promise<string> {
   const { tools, state, user, u } = turn;
   const { hidden } = found;
-  const thing = query || (u.cuisine ? say(`${u.cuisine} food`, `${u.cuisine} khane`) : say("anything", "kuch"));
+  const thing = query || (u.cuisine === "Desserts" ? say("a dessert", "kuch meetha") : u.cuisine === "Biryani" ? "biryani" : u.cuisine ? say(u.cuisine === "Street Food" || u.cuisine === "Seafood" ? u.cuisine.toLowerCase() : `${u.cuisine === "Healthy" ? "healthy" : u.cuisine} food`, `${u.cuisine} khana`) : say("anything", "kuch"));
+  const plain = thing.replace(/^(a|kuch) /, "");
   let why: string;
   let attempts: Record<string, unknown>[];
   if (hidden.over_price || hidden.too_slow) {
@@ -206,25 +254,44 @@ async function nothingFits(turn: Turn, query: string, quantity: number, limits: 
     // Closest first. For "egg fried rice" try "fried rice", then "rice", then "egg", then anything within the limits.
     const terms = words(query);
     const looser = [...new Set([terms.slice(1).join(" "), ...terms.reverse()])].filter((q) => q && q !== query);
-    attempts = [...looser.slice(0, 3).map((q) => ({ ...limits, query: q })), limits];
+    const cuisine = closestCuisine(query);
+    attempts = [...(cuisine ? [{ ...limits, cuisine }] : looser.slice(0, 3).map((q) => ({ ...limits, query: q }))), limits];
     const allergens = [...new Set([...user.allergens, ...state.avoid])].map(label).join(say(" or ", " ya "));
-    why = hidden.allergen ? say(`Every match for ${thing} contains ${allergens}, so I won't add it.`, `${thing} ke har option mein ${allergens} hai, isliye add nahi karunga.`)
-      : hidden.diet ? say(`${cap(thing)} doesn't fit your diet, so I won't add it.`, `${cap(thing)} aapki diet mein nahi aata, isliye add nahi karunga.`)
-      : hidden.closed ? say(`The places with ${thing} are closed right now.`, `${thing} wale restaurant abhi band hain.`)
+    why = hidden.allergen ? say(`Every match for ${plain} contains ${allergens}, so I won't add it.`, `${thing} ke har option mein ${allergens} hai, isliye add nahi karunga.`)
+      : hidden.diet ? say(`${cap(plain)} doesn't fit your diet, so I won't add it.`, `${cap(plain)} aapki diet mein nahi aata, isliye add nahi karunga.`)
+      : hidden.closed ? say(`The places with ${plain} are closed right now.`, `${plain} wale restaurant abhi band hain.`)
+      : hidden.spice ? say(`All the ${plain} here is ${u.spice === "hot" ? "milder" : "spicier"} than you asked for.`, `Yahan ${plain} ${u.spice === "hot" ? "kam teekha" : "zyada teekha"} hi milta hai.`)
       : say(`I couldn't find ${thing} on any menu in ${user.city}.`, `${user.city} mein ${thing} nahi mila.`);
   }
-  const byPrice = hidden.over_price > 0;
-  for (const attempt of attempts) {
-    const { data } = await tools.call<Search>("search_restaurants", { ...attempt, limit: 8 });
-    const options = rank(data.restaurants ?? [], "", user.budget, quantity).sort((a, b) => (byPrice ? a.price - b.price : 0));
-    state.options = distinct([...state.options, ...options]).slice(0, 3);
-    if (state.options.length === 3) break;
+  const offer = async (attempt: Record<string, unknown>, sort: SortBy | null) => {
+    const { data } = await tools.call<Search>("search_restaurants", { ...attempt, sort_by: sort ?? undefined, limit: 8 });
+    state.options = distinct([...state.options, ...rank(data.restaurants ?? [], "", user.budget, quantity, sort)]).slice(0, 3);
+  };
+  const cheapestFirst = hidden.over_price > 0 ? "price_low" : hidden.too_slow > 0 ? "eta" : u.sort;
+  for (const attempt of attempts) { await offer(attempt, cheapestFirst); if (state.options.length === 3) break; }
+  if (!state.options.length && state.budget !== null) {
+    await offer({ ...limits, max_price: undefined }, "price_low");
+    if (state.options.length) why += say(` Nothing else that suits you is under ₹${state.budget} either, so these cost a little more.`, ` ₹${state.budget} ke andar aur kuch bhi nahi hai, toh yeh thode mehenge hain.`);
   }
   if (!state.options.length) return `${why} ${say("Want to try something else?", "Kuch aur try karein?")}`;
-  turn.emit({ type: "options", options: state.options });
-  return `${why} ${say("These are safe for you and come closest. Want one of them?", "Yeh safe hain aur sabse kareeb hain. Inme se koi chahiye?")}`;
+  return `${why} ${offerOptions(turn, say)}`;
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** A named restaurant gave nothing. It may be closed, or lack the dish; only claim it doesn't exist when it doesn't. */
+async function notAtRestaurant(turn: Turn, name: string, query: string, say: Say): Promise<string> {
+  const { tools, state, user } = turn;
+  const { data } = await tools.call<Search>("search_restaurants", { query: name, include_closed: true, limit: 5 });
+  const place = data.restaurants?.find((r) => matches(r.name, name));
+  if (!place) return unknownRestaurant(turn, titleCase(name), say);
+  const { data: open } = place.is_open ? { data: { ...data, restaurants: [place] } } : await tools.call<Search>("search_restaurants", { query: query || undefined, cuisine: query ? undefined : place.cuisine, limit: 8 });
+  state.options = distinct(rank(open.restaurants ?? [], "", user.budget, 1)).slice(0, 3);
+  const why = !place.is_open ? say(`${place.name} is closed right now.`, `${place.name} abhi band hai.`)
+    : query ? say(`${place.name} has no ${query} that fits what you asked for.`, `${place.name} mein aisa ${query} nahi hai.`) : say(`Nothing at ${place.name} fits those limits.`, `${place.name} mein un limits mein kuch nahi hai.`);
+  if (!state.options.length) return `${why} ${say("What would you like instead?", "Aur kya chahiye?")}`;
+  return `${why} ${offerOptions(turn, say)}`;
+}
+const titleCase = (s: string) => s.split(" ").map(cap).join(" ");
 
 async function unknownRestaurant(turn: Turn, name: string, say: Say): Promise<string> {
   const { tools, state, user } = turn;
@@ -234,10 +301,10 @@ async function unknownRestaurant(turn: Turn, name: string, say: Say): Promise<st
     for (const r of data.restaurants ?? []) if (words(r.name).includes(word)) near.set(r.id, r);
   }
   const found = [...near.values()].slice(0, 3);
-  if (!found.length) return say(`I can't find ${cap(name)} in ${user.city}. What kind of food do you want?`, `${user.city} mein ${cap(name)} nahi mila. Kaisa khana chahiye?`);
+  if (!found.length) return say(`I can't find ${name} in ${user.city}. What kind of food do you want?`, `${user.city} mein ${name} nahi mila. Kaisa khana chahiye?`);
   state.options = found.map((r) => toOption(r, r.matching_dishes[0]!, 1));
   turn.emit({ type: "options", options: state.options });
-  return say(`There's no ${cap(name)} in ${user.city}. The closest names are ${found.map((r) => r.name).join(", ")}. Is it one of these?`, `${user.city} mein ${cap(name)} nahi hai. Milte-julte naam: ${found.map((r) => r.name).join(", ")}. Inme se koi?`);
+  return say(`There's no ${name} in ${user.city}. The closest names are ${found.map((r) => r.name).join(", ")}. Is it one of these?`, `${user.city} mein ${name} nahi hai. Milte-julte naam: ${found.map((r) => r.name).join(", ")}. Inme se koi?`);
 }
 
 async function usual({ u, tools, cart, state }: Turn, say: Say): Promise<string> {
@@ -290,10 +357,18 @@ async function swap(turn: Turn, say: Say): Promise<string> {
     && (!wanted || matches(d.name, wanted))
     && (u.compare !== "milder" || d.spice_level < line.spice_level) && (u.compare !== "hotter" || d.spice_level > line.spice_level) && (u.compare !== "cheaper" || d.price < line.price)
     && (u.spice !== "mild" || d.spice_level <= 1) && (u.spice !== "hot" || d.spice_level >= 3));
-  const next = better[0];
+  const next = wanted ? better.sort((a, b) => surplus(a.name, wanted) - surplus(b.name, wanted))[0] : better[0];
   if (!next) {
     const goal = wanted ?? (u.compare ? say(u.compare, u.compare === "milder" ? "kam teekha" : u.compare) : say("different", "alag"));
-    return say(`${data.restaurant.name} has nothing ${wanted ? `like ${goal}` : goal} that suits you, so I kept the ${line.name}. Shall I look at other restaurants?`, `${data.restaurant.name} mein ${goal} kuch nahi mila, toh ${line.name} rehne diya. Doosre restaurant dekhun?`);
+    const kept = say(`${data.restaurant.name} has nothing ${wanted ? `like ${goal}` : goal} that suits you, so I kept the ${line.name}.`, `${data.restaurant.name} mein ${goal} kuch nahi mila, toh ${line.name} rehne diya.`);
+    const kind = wanted ?? words(baseName(line.name)).at(-1)!; // "something less spicy" than a paneer biryani: another biryani first
+    const elsewhere = { max_price: state.budget !== null ? Math.floor(state.budget / line.quantity) : u.compare === "cheaper" ? line.price - 1 : undefined, max_spice: u.compare === "milder" ? line.spice_level - 1 : u.spice === "mild" ? 1 : undefined, min_spice: u.compare === "hotter" ? line.spice_level + 1 : u.spice === "hot" ? 3 : undefined, limit: 8 };
+    for (const query of wanted ? [wanted] : [kind, undefined]) {
+      const { data: found } = await tools.call<Search>("search_restaurants", { ...elsewhere, query });
+      state.options = distinct([...state.options, ...rank(found.restaurants ?? [], "", turn.user.budget, line.quantity)]).slice(0, 3);
+      if (state.options.length === 3) break;
+    }
+    return state.options.length ? `${kept} ${offerOptions(turn, say)}` : kept;
   }
   // Add before removing, so a failure leaves the cart as it was. With a tight stated limit both may not fit at once.
   const drop = () => tools.call("update_cart", { dish_id: line.dish_id, quantity: 0 });

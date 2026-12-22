@@ -60,7 +60,7 @@ export async function runTurn(input: TurnInput) {
 
     if (isYes && waiting) await place(waiting.id);
     else if (button && !cart.items.length) speak(say("That preview is out of date and your cart is empty, so nothing was ordered.", "Woh preview purana hai aur cart khali hai, toh kuch order nahi hua."));
-    else if (button || (isYes && cart.items.length && !state.replaceWith && !state.options.length)) {
+    else if (button || (isYes && cart.items.length && !state.replaceWith && !state.options.length) || (u.action === "checkout" && cart.items.length)) {
       speak(button ? say("That preview is out of date, so I checked your cart again.", "Woh preview purana tha, toh cart dobara check kiya.") : say("Here is your order as it stands.", "Yeh raha aapka order."));
       await askToConfirm(null);
     } else if (waiting && u.consent === "no" && isPlainNo(u)) {
@@ -94,13 +94,13 @@ export async function runTurn(input: TurnInput) {
       const cart = removed.length ? await cartNow() : before;
       if (removed.length) speak(say(`I took ${removed.join(" and ")} out of your cart because of what you just told me. `, `Aapne jo bataya uske hisaab se ${removed.join(" aur ")} cart se hata diya. `));
 
-      if (removed.length && u.action === "order" && isTooVague(u)) {
+      if (removed.length && ["order", "add"].includes(u.action) && isTooVague(u)) {
         if (cart.items.length) return askToConfirm(null);
         return speak(say("What would you like instead?", "Ab kya chahiye?"));
       }
 
       const answersOffer = state.options.length > 0 || state.replaceWith !== null;
-      const editsNothing = ["quantity", "more", "swap", "remove"].includes(u.action) && !cart.items.length;
+      const editsNothing = ["quantity", "more", "swap", "remove"].includes(u.action) && !cart.items.length && !u.wants.length;
       const mustAsk = editsNothing || (u.action === "order" && isTooVague(u) && !cart.items.length && !answersOffer && !state.asked && !u.avoid.length);
 
       const llm = input.engine === "rules" ? null : input.model ?? configuredModel();
@@ -108,6 +108,10 @@ export async function runTurn(input: TurnInput) {
       const offered = state.options, replace = state.replaceWith;
       state.options = []; state.replaceWith = null; // offers are good for one reply; the engine may set new ones
       const wasAsked = state.asked;
+      // Choosing a dish that was offered as "a little more than you asked for" is a decision to spend that much.
+      const chosen = offered[(u.pick ?? 0) - 1];
+      if (chosen && state.budget !== null) state.budget = Math.max(state.budget, chosen.price * (u.quantity ?? u.people ?? chosen.quantity));
+      if (u.elsewhere) speak(say(`I can only deliver to the address in your profile (${user.address}). `, `Main sirf aapke profile wale address par bhej sakta hoon (${user.address}). `));
       if (llm) {
         try {
           const usual = (await orderHistory(db, user, 1)).usual[0];
@@ -135,6 +139,8 @@ export async function runTurn(input: TurnInput) {
         speak(text);
       }
 
+      // A question about the order, then back to it: the yes that follows needs a fresh preview.
+      if (u.action === "question" && waiting && !tools.cartChanged && !state.options.length && !state.replaceWith) return askToConfirm(tools.preview);
       if (!tools.cartChanged && !tools.preview) return;
       const after = await cartNow();
       if (!after.items.length) return;

@@ -3,7 +3,7 @@ import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/
 import { z } from "zod";
 import type { Db, Sql } from "../db";
 import { addToCart, readCart, setQuantity } from "../domain/cart";
-import { getMenu, search } from "../domain/catalog";
+import { getMenu, search, SORTS } from "../domain/catalog";
 import { STATUSES } from "../domain/lifecycle";
 import { cancelOrder, orderHistory, placeOrder, previewOrder, trackOrder } from "../domain/orders";
 import { CUISINES, DIETS, type User } from "../domain/types";
@@ -102,11 +102,12 @@ export function createMcpServer(db: Db, user: User) {
       min_rating: z.number().min(0).max(5).optional().describe("Lowest restaurant rating"),
       max_eta_minutes: z.number().positive().optional().describe("Longest wait, preparation plus travel"),
       min_spice: z.number().min(0).max(5).optional().describe("3 or more is spicy"), max_spice: z.number().min(0).max(5).optional().describe("1 or less is mild"),
+      sort_by: z.enum(SORTS).optional().describe("Default rating. price_low for \"the cheapest\", eta for \"the fastest\""),
       include_closed: z.boolean().optional(), limit: z.number().int().min(1).max(20).optional().describe("Default 5"),
     },
     {
       restaurants: z.array(restaurant.extend({ match_count: count, matching_dishes: z.array(dish) })),
-      hidden: z.object({ allergen: count, diet: count, closed: count, over_price: count, too_slow: count }).describe("Dishes left out, by reason"), note: z.string(),
+      hidden: z.object({ allergen: count, diet: count, closed: count, over_price: count, too_slow: count, spice: count }).describe("Dishes left out, by reason"), note: z.string(),
     }, read, (sql, args) => search(sql, user, args));
 
   tool("get_menu", "Get menu", "All dishes of one restaurant. Each says whether this user can order it (can_order) and why not.",
