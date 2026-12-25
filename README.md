@@ -63,7 +63,7 @@ npm run dev        # http://localhost:3000
 Without `DATABASE_URL` the app runs on PGlite, which is Postgres compiled to WebAssembly, and stores its data in `.data/`. Without `LLM_API_KEY` Genie runs on its rule-based planner alone. With one, a model answers the messages the rules can't be trusted with. [.env.example](.env.example) explains each setting; copy it to `.env.local` to change any.
 
 ```bash
-npm test           # 384 tests
+npm test           # 385 tests
 npm run typecheck
 npm run evals      # needs the server running
 ```
@@ -122,18 +122,24 @@ Four things to know about these runs:
 
 ### After fixing what those runs showed
 
-@@TABLE@@
+| Set | Rules alone | As shipped (rules and Gemini) |
+|---|---|---|
+| 40 sample intents and the five earlier sets (202 requests) | 202/202 | not run in full |
+| 30 open requests | 28/30 | not rerun: the free key's 500 requests for the day were used up |
+| 30 wild requests | 25/30 | 27/30 |
 
-These scores do not predict how Genie does on new requests, because the failures in each set were fixed before them. @@NOTE@@
+No violations in any of these runs.
 
-The free plan costs nothing. At the paid price, a request costs about @@COST@@ in tokens. A turn that needs the model takes @@MS@@ (p50 / p95), nearly all of it waiting for Gemini. A plain one takes well under a second.
+These scores do not predict how Genie does on new requests, because the failures in each set were fixed before them. Of the three misses on the wild set, one was a good answer that my check rejects: "will it be here before my train at 9?" got "it arrives at 8:53 PM", where the check looks for minutes. I left the score as it was.
+
+The free plan costs nothing. At the paid price, a request costs about $0.003 in tokens. A turn that needs the model takes 6.5 / 14.2 seconds (p50 / p95), nearly all of it waiting for Gemini. A plain one takes about a tenth of a second.
 
 ### What the evals caught
 
 - **Peanuts for someone they "put in hospital" (open set).** The rules knew "allergic to peanuts" but not an allergy told by what it does. They read "peanut" as a wish, offered Peanut Chikki and ordered it. [`readAvoid`](lib/genie/understand.ts) now knows what an allergic reaction sounds like, for both engines. The model can also report an allergy the code missed, and Genie remembers it for the rest of the chat.
 - **An order without a yes (final set).** "Do kar do" means "make it two", but `do` is also Hindi for "do it", so Genie took it as a yes and placed the order. [`readConsent`](lib/genie/understand.ts) now treats a message with an amount in it as an edit, never as consent.
 - **Milk for someone who can't have it (unseen set).** The planner did not connect "lactose intolerant" with the dataset's `dairy` label, offered two desserts with milk and ordered one. The words people use for an allergy now go through one function, [`normaliseAllergens`](lib/domain/guardrails.ts).
-- **A model that never answers.** The backup model once took three minutes over "dal makhani". Each step now has 12 seconds, then the next engine takes over.
+- **A model that never answers.** The backup model once took three minutes over "dal makhani". Each step now has 12 seconds, then the next engine takes over. A model that hangs, or whose free allowance is used up, is then skipped for a minute, so the next message doesn't wait for it too.
 
 Two more came from using the app by hand, which the scripted sets had missed:
 
@@ -178,7 +184,7 @@ Any host that runs Node also works: `npm run build && npm start`, with `DATABASE
 
 ## Limits
 
-- **A free Gemini key allows 15 requests a minute per model**, and a hard message needs three to five. When several people chat at once, some of those messages fall back to the rules, which get about six in ten of them right.
+- **A free Gemini key allows 15 requests a minute and 500 a day per model**, and a hard message needs three to five. That is about 100 to 150 hard messages a day, and as many again on the backup model. The backup model is slower and sometimes hangs. After that Genie runs on the rules, which get about six in ten of them right. Other assistants that connect over MCP bring their own model and are not affected.
 - **Google reads the messages that go to Gemini**, with the recent chat, diet and allergies. The name and address are left out. On a free plan Google may use them to improve its products, so the start page says who reads them.
 - A message that needs the model takes several seconds. Plain ones take a fraction of one.
 - The dataset labels seven allergens. For anything else, such as sesame, Genie says the menus don't label it and asks a second time.

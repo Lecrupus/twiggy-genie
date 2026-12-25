@@ -149,6 +149,7 @@ export async function runTurn(input: TurnInput) {
         const [usual] = (await orderHistory(db, user, 1)).usual;
         const history = (await loadHistory(db, user.id, message)).map((m) => ({ ...m, content: String(m.content).replaceAll(user.address, "the address in your profile") }) as ModelMessage);
         for (const { model, id } of models) {
+          if ((restingUntil.get(id) ?? 0) > Date.now()) continue;
           try {
             const out = await runLlm({
               model, history, u, mustAsk, user, state, cart, tools, emit, signal: input.signal,
@@ -160,6 +161,7 @@ export async function runTurn(input: TurnInput) {
           } catch (error) {
             if (input.signal?.aborted) throw error;
             console.error(`${id} failed:`, error instanceof Error ? error.message : error);
+            if (needsRest(error)) restingUntil.set(id, Date.now() + 60_000);
             if (tools.cartChanged) return false;
             Object.assign(state, { options: [], replaceWith: null, question: null });
           }
@@ -243,6 +245,10 @@ export async function runTurn(input: TurnInput) {
   await save(db, user.id, message, events, done, state); // before "done", so a client that reacts to it sees the saved turn
   emit(done);
 }
+
+/** A free plan allows so many requests a minute and a day, and sometimes a model just hangs. Either way it is left alone for a minute, so the next message doesn't wait for it too. Kept per server instance, which is enough. */
+export const restingUntil = new Map<string, number>();
+const needsRest = (error: unknown) => /too many requests|quota|\b429\b|took too long/i.test(error instanceof Error ? error.message : String(error));
 
 /** "Would you like dosa?", "We do have noodles if you want to try those": the model is suggesting something. */
 const OFFERS = /\?|\b(?:try|instead|available|options?|suggest|recommend|how about|(?:would|you|could|might|may|also) (?:like|enjoy|prefer|love)|we (?:do |also |only )?have|le sakte|mil jayega)\b/i;

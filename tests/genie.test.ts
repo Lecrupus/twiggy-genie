@@ -8,7 +8,7 @@ import { getDb } from "@/lib/db";
 import { CITIES } from "@/lib/domain/places";
 import { suggest } from "@/lib/domain/suggestions";
 import { TIME_LIMIT } from "@/lib/genie/llm";
-import { runTurn } from "@/lib/genie/agent";
+import { runTurn, restingUntil } from "@/lib/genie/agent";
 import type { GenieEvent } from "@/lib/genie/types";
 import { handleMcp } from "@/lib/mcp/http";
 import { tokenFor } from "./helpers";
@@ -17,6 +17,7 @@ const viaHandler = ((url: string | URL, init?: RequestInit) => handleMcp(new Req
 const truth = (id: string) => dishes.find((d) => d.id === id)!;
 
 async function chat(profile: Parameters<typeof tokenFor>[0], extra: Partial<Parameters<typeof runTurn>[0]> = {}) {
+  restingUntil.clear();
   const db = await getDb();
   const token = await tokenFor(profile);
   const say = async (message: string, more: { confirmationId?: string } = {}) => {
@@ -451,6 +452,16 @@ describe("with a language model", () => {
       expect(r.done).toMatchObject({ engine: "rules", fell_back: false });
       expect(r.preview!.items.map((i) => [i.dish_id, i.quantity])).toEqual([[card.dish_id, 1]]);
     }
+  });
+
+  it("leaves a model alone for a minute once its allowance is used up", async () => {
+    const broke = { id: "broke", model: new MockLanguageModelV4({ doStream: async () => { throw new Error("Too Many Requests"); } }) };
+    const spare = scripted([textOf("We have no pasta."), textOf("We have no pizza.")]);
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [broke, spare] });
+    expect((await say("do you have pasta? my cousin is mad about it")).done).toMatchObject({ model: "mock", fell_back: false });
+    const calls = broke.model.doStreamCalls.length;
+    expect((await say("and pizza? my cousin is mad about it too")).done).toMatchObject({ model: "mock", fell_back: false });
+    expect(broke.model.doStreamCalls.length).toBe(calls);
   });
 
   it("adds a dish once when the model sends the same call twice", async () => {
