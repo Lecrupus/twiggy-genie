@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import intents from "@/data/intents.json";
+import dishes from "@/data/dishes.json";
+import { isKindOf } from "@/lib/domain/catalog";
 import { isPlain, isTooVague, readConsent, splitEdits, understand } from "@/lib/genie/understand";
 import { menuWord } from "@/lib/genie/vocabulary";
 
@@ -156,4 +158,10 @@ describe("ask or act", () => {
   });
   it.each(["I'm hungry", "order food", "something under 300", "hello can you order dinner"])("asks for %s", (t) => expect(isTooVague(understand(t))).toBe(true));
   it.each(["something spicy", "pizza", "kuch meetha", "light lunch"])("acts on %s", (t) => expect(isTooVague(understand(t))).toBe(false));
+});
+
+it("reads a tapped card as a pick, whatever the dish is called", () => {
+  const names = [...new Set(dishes.map((d) => d.name))];
+  const wrong = names.filter((name) => { const u = understand(`Option 2: ${name}`); return u.pick !== 2 || u.action !== "order" || !u.wants.every((w) => isKindOf(name, w.query)); });
+  expect(wrong).toEqual([]);
 });

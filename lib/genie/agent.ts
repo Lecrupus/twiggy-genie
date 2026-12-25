@@ -9,7 +9,7 @@ import { configuredModels, runLlm, type Model } from "./llm";
 import { runRules } from "./rules";
 import { ToolSession } from "./session";
 import { baseName, improves, rank, type Search } from "./turn";
-import { newState, type EngineName, type GenieEvent, type GenieState, type Preview } from "./types";
+import { newState, type EngineName, type GenieEvent, type GenieState, type Option, type Preview } from "./types";
 import { isPlain, isTooVague, setsLimits, understand, type Understood } from "./understand";
 import { DISH_NAMES } from "./vocabulary";
 import { rupees } from "../domain/money";
@@ -127,8 +127,10 @@ export async function runTurn(input: TurnInput) {
       const wasAsked = state.asked;
       const knownAvoid = state.avoid.length;
       // The rules take the answers to Genie's own offers, and messages made of plain words. They are exact there, and instant.
-      const answersGenie = (offered.length > 0 && !u.wants.length && (u.pick !== null || u.takes || u.bare || u.consent === "yes")) || (u.consent === "yes" && (replace !== null || (question !== null && question.kind !== "model")));
-      const byRules = answersGenie || (input.engine !== "llm" && ((isPlain(message) && question?.kind !== "model") || question?.kind === "which"));
+      const isWanted = (o: Option | undefined) => o !== undefined && u.wants.every((w) => isKindOf(o.name, w.query));
+      const tapped = u.pick !== null && isWanted(offered.at(u.pick - (u.pick > 0 ? 1 : 0))); // a card sends "Option 2: Dal Makhani": that very dish, never another search
+      const answersGenie = tapped || (offered.length > 0 && !u.wants.length && (u.pick !== null || u.takes || u.bare || u.consent === "yes")) || (u.consent === "yes" && (replace !== null || (question !== null && question.kind !== "model")));
+      const byRules = answersGenie || (input.engine !== "llm" && ((isPlain(message) && (question?.kind !== "model" || (u.wants.length === 1 && offered.some(isWanted)))) || question?.kind === "which"));
       // Choosing a dish that was offered as "a little more than you asked for" is a decision to spend that much.
       const chosen = offered[(u.pick ?? 0) - 1];
       if (chosen && state.budget !== null) state.budget = Math.max(state.budget, chosen.price * (u.quantity ?? u.people ?? chosen.quantity));

@@ -440,6 +440,17 @@ describe("with a language model", () => {
     expect((await say("the first one")).preview!.items[0]!).toMatchObject({ dish_id: r.options![0]!.dish_id, quantity: 2 });
   });
 
+  it("adds the very card that was tapped or named, without asking the model again", async () => {
+    for (const reply of [(n: string) => `Option 2: ${n}`, (n: string) => `${n.replace(/ \(.*/, "").toLowerCase()} please`]) {
+      const mock = scripted([textOf("No pasta here. Would you like Chilli Paneer or Veg Hakka Noodles?")]); // a second model call would fail the turn
+      const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [mock] });
+      const card = (await say("do you have pasta? my cousin is mad about it")).options![1]!;
+      const r = await say(reply(card.name));
+      expect(r.done).toMatchObject({ engine: "rules", fell_back: false });
+      expect(r.preview!.items.map((i) => i.dish_id)).toEqual([card.dish_id]);
+    }
+  });
+
   it("doesn't show a dearer dish as the cheaper one", async () => {
     const dear = dishes.find((d) => d.name.startsWith("Kadai Paneer") && d.price > 300 && restaurants.find((r) => r.id === d.restaurant_id)!.is_open && restaurants.find((r) => r.id === d.restaurant_id)!.city === "Bengaluru")!;
     const mock = scripted([callOf("search_restaurants", { query: "kadai paneer", limit: 20 }), callOf("show_options", { dish_ids: [dear.id] }), textOf("Nothing cheaper, sorry.")]);
