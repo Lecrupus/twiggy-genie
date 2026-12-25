@@ -453,6 +453,12 @@ describe("with a language model", () => {
     }
   });
 
+  it("adds a dish once when the model sends the same call twice", async () => {
+    const add = (id: string) => ({ type: "tool-call", toolCallId: id, toolName: "add_to_cart", input: JSON.stringify({ dish_id: "D0001" }) });
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [scripted([reply(add("a"), add("b")), textOf("Added it.")])] });
+    expect((await say("my grandmother would like whatever you think is crisp")).preview!.items.map((i) => [i.dish_id, i.quantity])).toEqual([["D0001", 1]]);
+  });
+
   it("says that a card from another restaurant replaces the cart", async () => {
     const mock = scripted([textOf("No momos, but we have Pani Puri and Vada Pav.")]);
     const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [mock] });

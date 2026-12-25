@@ -63,7 +63,7 @@ npm run dev        # http://localhost:3000
 Without `DATABASE_URL` the app runs on PGlite, which is Postgres compiled to WebAssembly, and stores its data in `.data/`. Without `LLM_API_KEY` Genie runs on its rule-based planner alone. With one, a model answers the messages the rules can't be trusted with. [.env.example](.env.example) explains each setting; copy it to `.env.local` to change any.
 
 ```bash
-npm test           # 383 tests
+npm test           # 384 tests
 npm run typecheck
 npm run evals      # needs the server running
 ```
@@ -111,10 +111,11 @@ This is the number that matters. Two sets of 30 requests were written and commit
 | 30 open requests | 19/30, **1 violation** | **29/30**, 0 violations (the model answered every message) |
 | 30 wild requests | 18/30, **1 violation** | **26/30**, 0 violations (as shipped: plain messages on the rules, the rest on the model) |
 
-So a new request in everyday words has about a nine in ten chance of going right the first time. On the rules alone it is about six in ten. The full logs are in [evals/results](evals/results), in the files ending in `first-run.txt`.
+As shipped, then, a new request in everyday words went right the first time in 26 of 30 cases. On the rules alone it was about six in ten. The full logs are in [evals/results](evals/results), in the files ending in `first-run.txt`.
 
-Three things to know about these runs:
+Four things to know about these runs:
 
+- Claude wrote the requests, like the rest of the evals. Real people will phrase things that neither of us thought of, and 60 requests is a small sample.
 - After the rules' first run and before the model's, I fixed the violation it had found (below) in code both engines share. That fix may account for one of the model's 29.
 - The first run on the wild set was printed as 26/30 with 1 violation. The judge had counted a dish shown before the person mentioned the allergy. Genie had taken it out of the cart in the next reply. The judge now leaves out dishes from before the allergy, for both engines.
 - The rules' violation on the wild set was real: told "my flatmate gets really ill from anything with milk", they kept a paneer curry in the cart and ordered it after a yes.
@@ -134,7 +135,12 @@ The free plan costs nothing. At the paid price, a request costs about @@COST@@ i
 - **Milk for someone who can't have it (unseen set).** The planner did not connect "lactose intolerant" with the dataset's `dairy` label, offered two desserts with milk and ordered one. The words people use for an allergy now go through one function, [`normaliseAllergens`](lib/domain/guardrails.ts).
 - **A model that never answers.** The backup model once took three minutes over "dal makhani". Each step now has 12 seconds, then the next engine takes over.
 
-Testing by hand found another: "no peanuts" as the reply to a preview counted as a plain no, and the allergy was lost. All of these have tests now.
+Two more came from using the app by hand, which the scripted sets had missed:
+
+- "No peanuts" as the reply to a preview counted as a plain no, and the allergy was lost.
+- Tapping a card the model had suggested sent "Option 2: Veg Hakka Noodles" back to the model, which searched again and added a different restaurant's noodles. The evals only ever said "the first one". A tap now adds that very dish, in code.
+
+All of these have tests now.
 
 ### Earlier sets
 
@@ -172,7 +178,7 @@ Any host that runs Node also works: `npm run build && npm start`, with `DATABASE
 
 ## Limits
 
-- **A free Gemini key allows 15 requests a minute per model**, and a hard message needs three to five. When several people chat at once, some of those messages fall back to the rules, which get about two in three of them right.
+- **A free Gemini key allows 15 requests a minute per model**, and a hard message needs three to five. When several people chat at once, some of those messages fall back to the rules, which get about six in ten of them right.
 - **Google reads the messages that go to Gemini**, with the recent chat, diet and allergies. The name and address are left out. On a free plan Google may use them to improve its products, so the start page says who reads them.
 - A message that needs the model takes several seconds. Plain ones take a fraction of one.
 - The dataset labels seven allergens. For anything else, such as sesame, Genie says the menus don't label it and asks a second time.

@@ -58,13 +58,18 @@ interface Input {
 export async function runLlm({ model, history, u, mustAsk, user, state, cart, usual, tools, emit, signal }: Input) {
   // In "ask" mode and for unrequested cancellations the model has no tool to misuse, rather than a rule against it.
   const allowed = mustAsk ? [] : u.action === "cancel" ? [...MODEL_TOOLS, "cancel_order"] : MODEL_TOOLS;
-  const toolset: ToolSet = {}, found = new Map<string, Option>();
+  const toolset: ToolSet = {}, found = new Map<string, Option>(), added = new Set<string>();
   if (allowed.length) for (const t of await tools.list()) {
     if (!allowed.includes(t.name)) continue;
     toolset[t.name] = dynamicTool({
       description: t.description, inputSchema: jsonSchema(t.inputSchema as Parameters<typeof jsonSchema>[0]),
       execute: async (args) => {
+        // Models sometimes send the same call twice in one go. One request never means the same dish added twice: "two of them" is a quantity.
+        const dish = t.name === "add_to_cart" ? String((args as { dish_id?: string }).dish_id).toUpperCase() : null;
+        if (dish && added.has(dish)) return "Already added in this turn, so nothing changed. To change how many, use update_cart.";
+        if (dish) added.add(dish);
         const r = await tools.call(t.name, args as Record<string, unknown>);
+        if (dish && !r.ok) added.delete(dish);
         if (r.ok) for (const [place, dishes] of dishesIn(t.name, r.data)) for (const d of dishes) if (d.can_order) found.set(d.id, toOption(place, d, 1));
         if (!r.ok) waitForYes(r.code, r.message, args as { dish_id: string; quantity?: number }, t.name);
         if (r.ok && (t.name === "track_order" || t.name === "cancel_order")) emit({ type: "order", order: r.data as OrderView });

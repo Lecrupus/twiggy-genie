@@ -117,7 +117,7 @@ What the model can't do:
 
 - **Order.** It has no `preview_order` or `place_order`. A yes to a question the model asked goes back to the model and never counts as a yes to an order.
 - **Loosen a limit.** Diet, allergies and budget are merged into its calls in [session.ts](lib/genie/session.ts). It can add an allergy it understood from the text, and that one is remembered too, but it can't remove one.
-- **Make up a dish.** It shows choices through `show_options`, which takes dish ids. Names, prices and allergens on the cards come from the tool result.
+- **Make up a dish.** It shows choices through `show_options`, which takes dish ids. Names, prices and allergens on the cards come from the tool result. If it names dishes in words only, code looks each one up and makes the cards. A tapped card never goes back to the model: `answersGenie` in `agent.ts` hands it to the rules, which add that exact dish id.
 - **Start over halfway.** Once a model has changed the cart, no other engine repeats the message. Genie says it was cut off and shows the cart.
 
 The planner has four parts. [understand.ts](lib/genie/understand.ts) turns a message into fields, with [wants.ts](lib/genie/wants.ts) for the dishes and [vocabulary.ts](lib/genie/vocabulary.ts) for spelling. [rules.ts](lib/genie/rules.ts) finds food, and [edits.ts](lib/genie/edits.ts) changes what is in the cart. A message with several edits is split and carried out one by one.
