@@ -24,7 +24,7 @@ const CLOSEST_CUISINE: [RegExp, string][] = [
   [/smoothie|oat|soup|poke/, "Healthy"], [/sushi|squid|lobster|salmon|tuna/, "Seafood"],
 ];
 export const closestCuisine = (dish: string) => CLOSEST_CUISINE.find(([re]) => re.test(dish))?.[1];
-const OTHER_FOOD = /^(cokes?|cola|pepsi|sprite|fanta|soda|drinks?|beer|wine|juice|water|chai|tea|coffee|lassi|chaas|buttermilk|shakes?|milkshake|raita|papad|pickle|achar|fries|chips|bread|pizzas?|pasta|nuggets|wings|steak|tacos?|noodle soup|poha|pakoras?|pakodas?|bhajiya|tikki|shawarma|biscuits?|cookies?|chocolates?|sauce|chutney|curd|yogh?urt)$/;
+const OTHER_FOOD = /^(cokes?|cola|pepsi|sprite|fanta|soda|drinks?|beer|wine|juice|water|chai|tea|coffee|lassi|chaas|buttermilk|shakes?|milkshake|raita|papad|pickle|achar|fries|chips|bread|pizzas?|pasta|nuggets|wings|steak|satay|tacos?|burritos?|lasagn[ae]|risotto|hot ?dogs?|noodle soup|poha|pakoras?|pakodas?|bhajiya|tikki|shawarma|biscuits?|cookies?|chocolates?|sauce|chutney|curd|yogh?urt)$/;
 /** Food that people do order, but no menu here has: "and a coke" is a wish, "and nice" isn't. */
 export const isOtherFood = (word: string) => OTHER_FOOD.test(word) || (closestCuisine(word) !== undefined && !ALSO_CALLED[word]);
 

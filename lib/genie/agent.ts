@@ -1,4 +1,4 @@
-import type { ModelMessage } from "ai";
+import { APICallError, RetryError, type ModelMessage } from "ai";
 import type { Db } from "../db";
 import { readCart, type CartView } from "../domain/cart";
 import { checkEater, stricterDiet } from "../domain/guardrails";
@@ -160,7 +160,7 @@ export async function runTurn(input: TurnInput) {
             return true;
           } catch (error) {
             if (input.signal?.aborted) throw error;
-            console.error(`${id} failed:`, error instanceof Error ? error.message : error);
+            console.error(`${id} failed:`, statusOf(error) ?? "", error instanceof Error ? error.message : error);
             if (needsRest(error)) restingUntil.set(id, Date.now() + 60_000);
             if (tools.cartChanged) return false;
             Object.assign(state, { options: [], replaceWith: null, question: null });
@@ -248,7 +248,8 @@ export async function runTurn(input: TurnInput) {
 
 /** A free plan allows so many requests a minute and a day, and sometimes a model just hangs. Either way it is left alone for a minute, so the next message doesn't wait for it too. Kept per server instance, which is enough. */
 export const restingUntil = new Map<string, number>();
-const needsRest = (error: unknown) => /too many requests|quota|\b429\b|took too long/i.test(error instanceof Error ? error.message : String(error));
+const statusOf = (error: unknown): number | undefined => APICallError.isInstance(error) ? error.statusCode : RetryError.isInstance(error) ? statusOf(error.lastError) : undefined;
+const needsRest = (error: unknown) => statusOf(error) === 429 || (error instanceof Error && error.message.includes("took too long")); // the message alone won't do: over HTTP/2 it is empty
 
 /** "Would you like dosa?", "We do have noodles if you want to try those": the model is suggesting something. */
 const OFFERS = /\?|\b(?:try|instead|available|options?|suggest|recommend|how about|(?:would|you|could|might|may|also) (?:like|enjoy|prefer|love)|we (?:do |also |only )?have|le sakte|mil jayega)\b/i;

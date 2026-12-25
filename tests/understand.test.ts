@@ -165,3 +165,7 @@ it("reads a tapped card as a pick, whatever the dish is called", () => {
   const wrong = names.filter((name) => { const u = understand(`Option 2: ${name}`); return u.pick !== 2 || u.action !== "order" || (u.quantity ?? u.people ?? u.wants[0]?.quantity ?? 1) !== 1 || !u.wants.every((w) => isKindOf(name, w.query)); });
   expect(wrong).toEqual([]);
 });
+
+it.each([
+  ["satay please, but peanuts put me in hospital", ["satay"]], ["do you have pasta? my cousin is mad about it", ["pasta"]], ["pizza and momos", ["pizza", "momo"]], ["zorblax please", ["zorblax"]],
+])("takes only the food from: %s", (message, dishes) => { expect(understand(message).wants.map((w) => w.query)).toEqual(dishes); });

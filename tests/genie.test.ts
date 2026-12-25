@@ -1,5 +1,5 @@
 import { MockLanguageModelV4 } from "ai/test";
-import { simulateReadableStream } from "ai";
+import { APICallError, simulateReadableStream } from "ai";
 import { describe, expect, it, vi } from "vitest";
 import dishes from "@/data/dishes.json";
 import restaurants from "@/data/restaurants.json";
@@ -455,7 +455,7 @@ describe("with a language model", () => {
   });
 
   it("leaves a model alone for a minute once its allowance is used up", async () => {
-    const broke = { id: "broke", model: new MockLanguageModelV4({ doStream: async () => { throw new Error("Too Many Requests"); } }) };
+    const broke = { id: "broke", model: new MockLanguageModelV4({ doStream: async () => { throw new APICallError({ message: "", url: "", requestBodyValues: {}, statusCode: 429, isRetryable: false }); } }) };
     const spare = scripted([textOf("We have no pasta."), textOf("We have no pizza.")]);
     const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [broke, spare] });
     expect((await say("do you have pasta? my cousin is mad about it")).done).toMatchObject({ model: "mock", fell_back: false });

@@ -73,7 +73,8 @@ export function readWants(text: string): Want[] {
     if (w.or) w.or = w.or.map((q) => borrow(q, w.query));
   });
   const real = found.some((w) => w.onMenu);
-  const wants = (found as (Found & { isWish: boolean })[]).filter((w) => w.onMenu || (w.query.split(" ").length <= (real ? 2 : 4) && (!real || w.isWish)))
+  const food = real || found.some((w) => w.query.split(" ").some(isOtherFood)); // "pasta? my cousin is mad about it": once a food was named, the rest is talk
+  const wants = (found as (Found & { isWish: boolean })[]).filter((w) => w.onMenu || (w.query.split(" ").length <= (real ? 2 : 4) && (!food || w.isWish)))
     .sort((a, b) => Number(b.onMenu) - Number(a.onMenu)).map(({ onMenu, isWish, ...w }) => w);
   if (wants.length === 1) wants[0]!.quantity ??= loose;
   return wants;
