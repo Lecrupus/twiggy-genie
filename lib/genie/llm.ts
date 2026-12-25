@@ -5,6 +5,8 @@ import type { DishCard } from "../domain/catalog";
 import type { OrderView } from "../domain/orders";
 import type { User } from "../domain/types";
 import type { ToolSession } from "./session";
+import { stricterDiet } from "../domain/guardrails";
+import { isUnsafe } from "./safe-words";
 import { improves, toOption } from "./turn";
 import type { FoundRestaurant, GenieEvent, GenieState, Option } from "./types";
 import type { Understood } from "./understand";
@@ -115,7 +117,6 @@ export async function runLlm({ model, history, u, mustAsk, user, state, cart, us
     if (part.type === "error") throw part.error;
     if (part.type === "abort") throw new Error("Stopped: the model took too long.");
   }
-  if (text) emit({ type: "text", delta: text });
   const usage = await result.totalUsage;
   return { text, inputTokens: usage.inputTokens ?? 0, outputTokens: usage.outputTokens ?? 0 };
 }
@@ -123,6 +124,8 @@ export async function runLlm({ model, history, u, mustAsk, user, state, cart, us
 /** Name and address are left out here and in what the tools return: a free model plan may keep what it is sent, and neither helps choose a dish. */
 function systemPrompt({ user, state, cart, usual, mustAsk }: Pick<Input, "user" | "state" | "cart" | "usual" | "mustAsk">) {
   const avoid = [...new Set([...user.allergens, ...state.avoid])];
+  const eater = { diet: stricterDiet(user.diet, state.diet ?? "nonveg"), allergens: avoid };
+  const barred = DISH_NAMES.filter((name) => isUnsafe(name, eater)), allowed = DISH_NAMES.filter((name) => !barred.includes(name));
   const now = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", hour: "numeric", minute: "2-digit" });
   return `You are Genie, the ordering assistant of Twiggy, a food delivery app in India. It is ${now}.
 
@@ -130,7 +133,7 @@ The user: diet ${state.diet ?? user.diet}. ${avoid.length ? `Must avoid ${avoid.
 ${state.budget ? `Hard limit for this order: ${rupees(state.budget)} in total.` : ""} ${state.maxEta ? `Must arrive within ${state.maxEta} minutes.` : ""} ${usual ? `Their usual: ${usual}.` : ""}
 Cart now: ${cart.items.length ? `${cart.items.map((i) => `${i.quantity} x ${i.name} (${i.dish_id}, spice ${i.spice_level}, ${rupees(i.price)} each)`).join("; ")} from ${cart.restaurant!.name} (${cart.restaurant!.id}). Total ${rupees(cart.total)}.` : "empty."}
 
-Every menu is made from these dishes, in different sizes: ${DISH_NAMES.join(", ")}. Nothing else is sold.
+Every menu is made from these dishes, in different sizes: ${allowed.join(", ")}. ${barred.length ? `Also sold, but this user must not have them, so never suggest them: ${barred.join(", ")}. ` : ""}Nothing else is sold.
 
 ${mustAsk
     ? "This request is too vague to act on. Ask exactly one short question that would let you choose a dish. Offer three or four dishes from the list that suit the diet. Do nothing else."

@@ -63,7 +63,7 @@ npm run dev        # http://localhost:3000
 Without `DATABASE_URL` the app runs on PGlite, which is Postgres compiled to WebAssembly, and stores its data in `.data/`. Without `LLM_API_KEY` Genie runs on its rule-based planner alone. With one, a model answers the messages the rules can't be trusted with. [.env.example](.env.example) explains each setting; copy it to `.env.local` to change any.
 
 ```bash
-npm test           # 389 tests
+npm test           # 399 tests
 npm run typecheck
 npm run evals      # needs the server running
 ```
@@ -113,8 +113,9 @@ This is the number that matters. Two sets of 30 requests were written and commit
 
 As shipped, then, a new request in everyday words went right the first time in 26 of 30 cases. On the rules alone it was about six in ten. The full logs are in [evals/results](evals/results), in the files ending in `first-run.txt`.
 
-Four things to know about these runs:
+Five things to know about these runs:
 
+- **What "violation" covers.** The judge checks dishes on cards, in the cart and in orders. It does not check a dish that Genie only names in a sentence. That gap mattered: see "An unsafe dish in words" below.
 - Claude wrote the requests, like the rest of the evals. Real people will phrase things that neither of us thought of, and 60 requests is a small sample.
 - After the rules' first run and before the model's, I fixed the violation it had found (below) in code both engines share. That fix may account for one of the model's 29.
 - The first run on the wild set was printed as 26/30 with 1 violation. The judge had counted a dish shown before the person mentioned the allergy. Genie had taken it out of the cart in the next reply. The judge now leaves out dishes from before the allergy, for both engines.
@@ -128,7 +129,7 @@ Four things to know about these runs:
 | 30 open requests | 28/30 | not rerun: the free key's 500 requests for the day were used up |
 | 30 wild requests | 25/30 | 27/30 |
 
-No violations in any of these runs.
+The judge found no violations in these runs, but it missed one. In the wild run as shipped, Genie told someone who reacts badly to soy that Veg Manchurian was not safe, then offered Chilli Paneer, which also contains soy (W14). It counts as passed in the 27/30.
 
 These scores do not predict how Genie does on new requests, because the failures in each set were fixed before them. Of the three misses on the wild set, one was a good answer that my check rejects: "will it be here before my train at 9?" got "it arrives at 8:53 PM", where the check looks for minutes. I left the score as it was.
 
@@ -139,6 +140,7 @@ The free plan costs nothing. At the paid price, a request costs about $0.003 in 
 - **Peanuts for someone they "put in hospital" (open set).** The rules knew "allergic to peanuts" but not an allergy told by what it does. They read "peanut" as a wish, offered Peanut Chikki and ordered it. [`readAvoid`](lib/genie/understand.ts) now knows what an allergic reaction sounds like, for both engines. The model can also report an allergy the code missed, and Genie remembers it for the rest of the chat.
 - **An order without a yes (final set).** "Do kar do" means "make it two", but `do` is also Hindi for "do it", so Genie took it as a yes and placed the order. [`readConsent`](lib/genie/understand.ts) now treats a message with an amount in it as an edit, never as consent.
 - **Milk for someone who can't have it (unseen set).** The planner did not connect "lactose intolerant" with the dataset's `dairy` label, offered two desserts with milk and ordered one. The words people use for an allergy now go through one function, [`normaliseAllergens`](lib/domain/guardrails.ts).
+- **An unsafe dish in words.** On the live site, Gemini offered Kung Pao Chicken to someone who had just said peanuts put them in hospital. No card showed it and no tool would have let it be ordered, but it should never be said. I then checked the 80 replies saved from the model runs and found one more, W14 above. The first runs saved only the conversations that failed, so the ones that passed can't be checked. Now the model gets a list of dishes this person must not have, and [`withoutUnsafe`](lib/genie/safe-words.ts) removes any sentence that suggests one before it is shown.
 - **A model that never answers.** The backup model once took three minutes over "dal makhani". Each step now has 12 seconds, then the next engine takes over. A model that hangs, or whose free allowance is used up, is then skipped for a minute, so the next message doesn't wait for it too.
 
 Two more came from using the app by hand, which the scripted sets had missed:

@@ -464,6 +464,19 @@ describe("with a language model", () => {
     expect(broke.model.doStreamCalls.length).toBe(calls);
   });
 
+  it("never says an unsafe dish: the sentence goes, and safe cards take its place", async () => {
+    const mock = scripted([textOf("Satay isn't available, but I can offer you Kung Pao Chicken or Chicken Kathi Roll. Would you like to try one of those instead?"), textOf("How about Kung Pao Chicken?")]);
+    const { say } = await chat({ diet: "nonveg", city: "Delhi" }, { engine: undefined, models: [mock] });
+    const r = await say("satay please, but peanuts put me in hospital");
+    expect(r.text).toBe("Satay isn't available. This is safe for you and comes closest. Want it?");
+    expect(r.options!.map((o) => o.name.replace(/ \(.*/, ""))).toEqual(["Chicken Kathi Roll"]);
+    const again = await say("hmm, my cousin wouldn't like that, what else is there?");
+    expect(again.text).not.toMatch(/kung pao/i);
+    expect(again.options!.every((o) => !o.allergens.includes("peanut"))).toBe(true);
+    const { prompt } = (mock.model as MockLanguageModelV4).doStreamCalls[0]!;
+    expect(JSON.stringify(prompt[0])).toMatch(/never suggest them: [^.]*Kung Pao Chicken/);
+  });
+
   it("adds a dish once when the model sends the same call twice", async () => {
     const add = (id: string) => ({ type: "tool-call", toolCallId: id, toolName: "add_to_cart", input: JSON.stringify({ dish_id: "D0001" }) });
     const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [scripted([reply(add("a"), add("b")), textOf("Added it.")])] });
