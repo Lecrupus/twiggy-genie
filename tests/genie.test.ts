@@ -432,8 +432,10 @@ describe("with a language model", () => {
     expect((await say("the first one")).preview!.items[0]!.dish_id).toBe(r.options![0]!.dish_id);
   });
 
-  it("turns dishes the model only named into cards", async () => {
-    const mock = scripted([textOf("Would she prefer Idli Sambar, Masala Dosa or a Margherita Pizza?")]);
+  it.each([
+    "Would she prefer Idli Sambar, Masala Dosa or a Margherita Pizza?", "We do have Idli Sambar and Masala Dosa if she wants to try those instead.",
+  ])("turns dishes the model only named into cards: %s", async (offer) => {
+    const mock = scripted([textOf(offer)]);
     const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [mock] });
     const r = await say("my grandmother is hungry and hates chilli, order for two");
     expect(r.options!.map((o) => o.name.replace(/ \(.*/, "")).sort()).toEqual(["Idli Sambar", "Masala Dosa"]);

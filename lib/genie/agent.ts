@@ -176,7 +176,7 @@ export async function runTurn(input: TurnInput) {
         else if (!state.question && text.includes("?")) state.question = { kind: "model" };
         const late = state.avoid.length > knownAvoid ? await dropUnsafe(await cartNow()) : []; // an allergy that only the model caught
         if (late.length) speak(` ${tookOut(late)}`);
-        if (!mustAsk && text.includes("?") && !state.options.length && !state.replaceWith && state.question?.kind !== "raise") await showCardsFor(text);
+        if (!mustAsk && OFFERS.test(text) && !state.options.length && !state.replaceWith && state.question?.kind !== "raise") await showCardsFor(text);
         if (/\border(?:ed| (?:is|has been|was))? (?:placed|confirmed)\b/i.test(text)) speak(say(" To be clear, nothing is ordered until you say yes.", " Jab tak aap haan nahi bolte, kuch order nahi hoga."));
       }
 
@@ -241,6 +241,9 @@ export async function runTurn(input: TurnInput) {
   await save(db, user.id, message, events, done, state); // before "done", so a client that reacts to it sees the saved turn
   emit(done);
 }
+
+/** "Would you like dosa?", "We do have noodles if you want to try those": the model is suggesting something. */
+const OFFERS = /\?|\b(?:try|instead|available|options?|suggest|recommend|how about|(?:would|you|could|might|may|also) (?:like|enjoy|prefer|love)|we (?:do |also |only )?have|le sakte|mil jayega)\b/i;
 
 /** A no and nothing else. "No peanuts" also starts with no, and losing that would be dangerous. */
 const isPlainNo = (u: Understood) => !u.wants.length && u.quantity === null && ["order", "cancel"].includes(u.action) && isTooVague(u) && !setsLimits(u) && !u.cannot.length;
