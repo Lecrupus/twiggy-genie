@@ -477,6 +477,13 @@ describe("with a language model", () => {
     expect(JSON.stringify(prompt[0])).toMatch(/never suggest them: [^.]*Kung Pao Chicken/);
   });
 
+  it("says how long an allergy is remembered when the model claims it saved it", async () => {
+    const { say } = await chat({ diet: "veg", city: "Delhi" }, { engine: undefined, models: [scripted([textOf("Veg Manchurian contains soy. I have updated your profile to avoid soy, so I will only suggest safe options.")])] });
+    const r = await say("is there soy in the veg manchurian? I react badly to it");
+    expect(r.text).toContain("Veg Manchurian contains soy. I'll remember that for the rest of this chat.");
+    expect(r.text).not.toMatch(/updated your profile/);
+  });
+
   it("adds a dish once when the model sends the same call twice", async () => {
     const add = (id: string) => ({ type: "tool-call", toolCallId: id, toolName: "add_to_cart", input: JSON.stringify({ dish_id: "D0001" }) });
     const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [scripted([reply(add("a"), add("b")), textOf("Added it.")])] });

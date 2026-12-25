@@ -8,7 +8,7 @@ import type { Dish, User } from "../domain/types";
 import { configuredModels, runLlm, type Model } from "./llm";
 import { runRules } from "./rules";
 import { ToolSession } from "./session";
-import { withoutUnsafe } from "./safe-words";
+import { withoutProfileClaim, withoutUnsafe } from "./safe-words";
 import { baseName, improves, rank, type Search } from "./turn";
 import { newState, type EngineName, type GenieEvent, type GenieState, type Option, type Preview } from "./types";
 import { isPlain, isTooVague, setsLimits, understand, type Understood } from "./understand";
@@ -173,7 +173,10 @@ export async function runTurn(input: TurnInput) {
       /** What the model left open, so the next message can answer it. */
       async function settle(answer: string) {
         const eater = { diet: stricterDiet(user.diet, state.diet ?? "nonveg"), allergens: [...user.allergens, ...state.avoid] };
-        const text = withoutUnsafe(answer, eater, [...cart.items, ...(await cartNow()).items].map((i) => baseName(i.name))), tookBack = text !== answer;
+        const safe = withoutUnsafe(answer, eater, [...cart.items, ...(await cartNow()).items].map((i) => baseName(i.name))), tookBack = safe !== answer;
+        const text = withoutProfileClaim(safe, state.avoid.length || state.diet
+          ? say("I'll remember that for the rest of this chat. To keep it for next time, add it to your profile.", "Is chat mein yaad rakhunga. Agli baar ke liye ise apni profile mein daal do.")
+          : say("I can't change your profile from this chat.", "Main chat se aapki profile nahi badal sakta."));
         if (text) speak(text);
         state.asked = mustAsk;
         if (tools.cartChanged) Object.assign(state, { replaceWith: null, question: null }); // it found another way

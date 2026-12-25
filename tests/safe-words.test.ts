@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import dishes from "@/data/dishes.json";
-import { dishesNamed, withoutUnsafe } from "@/lib/genie/safe-words";
+import { dishesNamed, withoutProfileClaim, withoutUnsafe } from "@/lib/genie/safe-words";
 
 const peanut = { diet: "nonveg" as const, allergens: ["peanut"] }, soy = { diet: "veg" as const, allergens: ["soy"] }, veg = { diet: "veg" as const, allergens: [] };
 
@@ -27,3 +27,12 @@ it.each([
 ])("leaves warnings and safe suggestions as they are (%#)", (eater, text) => { expect(withoutUnsafe(text, eater)).toBe(text); });
 
 it("doesn't object to what is in the cart for somebody else", () => { expect(withoutUnsafe("Added Butter Chicken for your friend.", veg, ["Butter Chicken"])).toBe("Added Butter Chicken for your friend."); });
+
+it.each([
+  ["Veg Manchurian contains soy. I have updated your profile to avoid soy, so I will only suggest safe options for you.", "Veg Manchurian contains soy. TRUTH"],
+  ["I’ve added soy to your profile. Your profile has been updated.", "TRUTH"], ["I've saved your peanut allergy in your profile.", "TRUTH"], ["Aapki profile update kar di hai.", "TRUTH"],
+])("doesn't claim a change to the profile: %s", (text, left) => { expect(withoutProfileClaim(text, "TRUTH")).toBe(left); });
+
+it.each([
+  "I can't update your profile from here.", "You can update your profile yourself.", "I added a Masala Dosa that fits your profile.", "The allergy saved in your profile is peanut.", "Your profile says you are vegetarian.",
+])("leaves what is true about the profile: %s", (text) => { expect(withoutProfileClaim(text, "TRUTH")).toBe(text); });

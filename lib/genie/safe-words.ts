@@ -26,3 +26,14 @@ export function withoutUnsafe(text: string, eater: Eater, inCart: string[] = [])
   return parts.filter((p) => !suggests(p) && !p.includes("?")) // a question that is left would be about the dish that isn't there any more
     .map((p) => p.replace(/^(?:but|so|though|lekin|par)\s+/i, "").replace(/[\s,.!]*$/, ".")).map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(" ");
 }
+
+/** "I have updated your profile to avoid soy." No tool can, and someone who believes it would not be protected in their next chat. */
+const CLAIMS_PROFILE = new RegExp([
+  "\\bI(?:['’]ve|['’]ll| have| will| can)? (?:also |now |just )*(?:updated?|changed?|edit(?:ed)?|adjust(?:ed)?) (?:your|the) (?:\\w+ )?profile",
+  "\\bI(?:['’]ve|['’]ll| have| will| can)? (?:also |now |just )*(?:saved?|add(?:ed)?|noted?|record(?:ed)?|put) (?:(?!that\\b|which\\b)[\\w'’-]+ ){1,5}(?:to|in|on) your (?:\\w+ )?profile",
+  "\\bprofile (?:is|was|has been|is now|has now been) (?:updated|changed|saved)", "\\bprofile (?:mein |me )?(?:\\w+ ){0,3}(?:kar|ho) (?:di|diya|liya|dunga|deta|gay[ai])\\b",
+].join("|"), "i");
+export const withoutProfileClaim = (text: string, truth: string) => {
+  const parts = text.split(/(?<=[.!?])\s+/), first = parts.findIndex((p) => CLAIMS_PROFILE.test(p));
+  return first < 0 ? text : parts.map((p, i) => (i === first ? truth : p)).filter((p, i) => i === first || !CLAIMS_PROFILE.test(p)).join(" ");
+};
