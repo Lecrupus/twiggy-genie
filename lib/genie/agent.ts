@@ -143,7 +143,7 @@ export async function runTurn(input: TurnInput) {
       /** Tries each model in turn. Once one has changed the cart, no other may start over. */
       async function askModels(): Promise<boolean> {
         const [usual] = (await orderHistory(db, user, 1)).usual;
-        const history = await loadHistory(db, user.id, message);
+        const history = (await loadHistory(db, user.id, message)).map((m) => ({ ...m, content: String(m.content).replaceAll(user.address, "the address in your profile") }) as ModelMessage);
         for (const { model, id } of models) {
           try {
             const out = await runLlm({

@@ -7,7 +7,7 @@ import { ProfileFields, readProfile } from "./profile-fields";
 type Mode = "guest" | "signup" | "login";
 const TABS: [Mode, string][] = [["guest", "Try it now"], ["signup", "Sign up"], ["login", "Log in"]];
 
-export function Welcome() {
+export function Welcome({ modelCompany }: { modelCompany: string | null }) {
   const [mode, setMode] = useState<Mode>("guest");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -59,6 +59,7 @@ export function Welcome() {
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="button button-primary" disabled={busy}>{busy ? "One moment" : mode === "login" ? "Log in" : mode === "guest" ? "Start ordering" : "Create account"}</button>
           {mode === "guest" && <p className="hint">Creates a private guest account. No email needed.</p>}
+          {mode !== "login" && modelCompany && <p className="hint">{modelCompany} reads some of your messages to answer them, with your diet and allergies. Your name and address stay with Twiggy.</p>}
         </form>
       </section>
     </main>

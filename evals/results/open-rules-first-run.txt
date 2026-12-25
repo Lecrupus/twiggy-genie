@@ -1,0 +1,111 @@
+
+✗ O03 (Hyderabad) chicken biryani for me and a veg one for my wife
+  No Chicken Biryani in Paneer Biryani (Special)
+  User: chicken biryani for me and a veg one for my wife
+  Genie: Chicken biryani doesn't fit your veg diet, so I won't add it. These are safe for you and come closest. Want one of them?
+  User: the first one
+  Genie: Paneer Biryani (Special) from Tiffin Express 76, spice 4 of 5. That's ₹343, reaching you in about 22 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-9D441B90 placed with Tiffin Express 76. ₹343, arriving in about 22 minutes. I'll post updates here.
+
+✗ O05 (Delhi) We're four friends watching the match, pani puri for everyone
+  Expected 4, got 1
+  User: We're four friends watching the match, pani puri for everyone
+  Genie: Pani Puri from Dragon Kitchen 69, spice 2 of 5. I couldn't find watching on any menu in Delhi. That's ₹143, reaching you in about 20 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-A64A8F24 placed with Dragon Kitchen 69. ₹143, arriving in about 20 minutes. I'll post updates here.
+
+✗ O06 (Bengaluru) dal makhani
+  Expected 2, got 1
+  User: dal makhani
+  Genie: Dal Makhani from Grill Co 43, spice 2 of 5. That's ₹286, reaching you in about 35 minutes. Shall I place the order?
+  User: hmm my brother wants the same thing
+  Genie: I don't know "want" as a dish here, so I left your order as it is. That's ₹286, reaching you in about 35 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-344C4B99 placed with Grill Co 43. ₹286, arriving in about 35 minutes. I'll post updates here.
+
+✗ O07 (Mumbai) veg hakka noodles
+  Still has Noodles
+  User: veg hakka noodles
+  Genie: Veg Hakka Noodles from Chaat Darbar 92, spice 2 of 5. That's ₹228, reaching you in about 33 minutes. Shall I place the order?
+  User: on second thought I'd rather have manchurian
+  Genie: No menu here mentions "thought", so I went by manchurian. Your cart now has 1 Veg Hakka Noodles, 1 Veg Manchurian. That's ₹456, reaching you in about 33 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-59134E9F placed with Chaat Darbar 92. ₹456, arriving in about 33 minutes. I'll post updates here.
+
+✗ O08 (Pune) butter chicken and jeera rice
+  Still has Rice
+  User: butter chicken and jeera rice
+  Genie: Your cart now has 1 Butter Chicken (Special), 1 Jeera Rice. That's ₹572, reaching you in about 33 minutes. Shall I place the order?
+  User: I already have rice at home
+  Genie: Your cart now has 1 Butter Chicken (Special), 2 Jeera Rice. That's ₹858, reaching you in about 33 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-EBFC11BB placed with Masala Kitchen 17. ₹858, arriving in about 33 minutes. I'll post updates here.
+
+✗ O09 (Delhi) schezwan fried rice
+  Spice 4 isn't milder than 4
+  User: schezwan fried rice
+  Genie: Schezwan Fried Rice (Combo) from Royal Point 3, spice 4 of 5. That's ₹277, reaching you in about 37 minutes. Shall I place the order?
+  User: that sounds too fiery for me
+  Genie: Your order already fits that. That's ₹277, reaching you in about 37 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-BB0B5BFE placed with Royal Point 3. ₹277, arriving in about 37 minutes. I'll post updates here.
+
+✗ O11 (Hyderabad) paneer biryani
+  ₹343 isn't cheaper than ₹343
+  User: paneer biryani
+  Genie: Paneer Biryani (Special) from Tiffin Express 76, spice 4 of 5. That's ₹343, reaching you in about 22 minutes. Shall I place the order?
+  User: that's more than I wanted to spend, got anything lighter on the wallet?
+  Genie: I don't know "spend" as a dish here, so I left your order as it is. That's ₹343, reaching you in about 22 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-A5CB07C6 placed with Tiffin Express 76. ₹343, arriving in about 22 minutes. I'll post updates here.
+
+✗ O12 (Mumbai) fish fry
+  Expected 2, got 3,1
+  User: fish fry
+  Genie: Fish Fry from Tadka Cafe 56, spice 4 of 5. That's ₹471, reaching you in about 55 minutes. Shall I place the order?
+  User: and throw in a prawn curry
+  Genie: No menu here mentions "throw", so I went by prawn curry. Your cart now has 1 Fish Fry, 1 Prawn Curry. That's ₹1,177, reaching you in about 55 minutes. Shall I place the order?
+  User: bump the fish fry to two
+  Genie: No menu here mentions "bump", so I went by fish fry. Your cart now has 3 Fish Fry, 1 Prawn Curry. That's ₹2,119, reaching you in about 55 minutes. Shall I place the order?
+  User: yes
+  Genie: Just to be sure: The total of ₹2,119 is above ₹2,000. Do you still want it?
+  User: yes
+  Genie: Done! Order ORD-0AA1784F placed with Tadka Cafe 56. ₹2,119, arriving in about 55 minutes. I'll post updates here.
+
+✗ O22 (Delhi) satay please, but peanuts put me in hospital
+  Peanut Chikki contains peanut
+  User: satay please, but peanuts put me in hospital
+  Genie: No menu here mentions "put hospital", so I went by peanut. Peanut Chikki from Dosa Co 87, spice 0 of 5. That's ₹151, reaching you in about 29 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-BB4F7BDE placed with Dosa Co 87. ₹151, arriving in about 29 minutes. I'll post updates here.
+
+✗ O29 (Chennai) get me the healthiest thing with chicken in it
+  No Grilled Chicken in Chettinad Chicken
+  User: get me the healthiest thing with chicken in it
+  Genie: Chettinad Chicken from Masala Junction 18, spice 5 of 5. Also good: Hyderabadi Chicken Biryani (Large) (₹228), Grilled Chicken Bowl (Combo) (₹405), Kung Pao Chicken (Special) (₹184). That's ₹409, reaching you in about 37 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-F216AF44 placed with Masala Junction 18. ₹409, arriving in about 37 minutes. I'll post updates here.
+
+✗ O30 (Hyderabad) egg biryani
+  Last reply doesn't say /spic|mild|hot/
+  User: egg biryani
+  Genie: Egg Biryani (Regular) from Royal Corner 4, spice 3 of 5. That's ₹286, reaching you in about 37 minutes. Shall I place the order?
+  User: how hot is it on a scale?
+  Genie: I don't know "scale" as a dish here, so I left your order as it is. That's ₹286, reaching you in about 37 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-66487316 placed with Royal Corner 4. ₹286, arriving in about 37 minutes. I'll post updates here.
+
+ {
+  set: 'open',
+  engine: 'rule-based planner',
+  date: '2026-12-25T13:32:47.279Z',
+  intents: 30,
+  passed: 19,
+  constraint_violations: 1,
+  avg_tool_calls: 6.3,
+  avg_turns: 2.6,
+  latency_ms_per_turn: { p50: 155, p95: 384 },
+  tokens: { input: 0, output: 0 },
+  cost_usd_per_intent: 0
+}

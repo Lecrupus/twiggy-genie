@@ -60,7 +60,7 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-Without `DATABASE_URL` the app runs on PGlite, which is Postgres compiled to WebAssembly, and stores its data in `.data/`. Without `LLM_API_KEY` Genie runs on its rule-based planner. [.env.example](.env.example) explains each setting; copy it to `.env.local` to change any.
+Without `DATABASE_URL` the app runs on PGlite, which is Postgres compiled to WebAssembly, and stores its data in `.data/`. Without `LLM_API_KEY` Genie runs on its rule-based planner alone. With one, a model answers the messages the rules can't be trusted with. [.env.example](.env.example) explains each setting; copy it to `.env.local` to change any.
 
 ```bash
 npm test           # 310 tests
@@ -87,7 +87,7 @@ Anyone reading this can use these accounts, so carts and orders in them are shar
 | M1 | Login and profile: address, diet, allergens, budget | Done |
 | M2 | Commerce API with filters, ETA and order simulator | Done |
 | M3 | MCP server with typed schemas and per-user auth | Done. Checked with the official MCP Inspector |
-| M4 | Multi-turn agent that asks when unsure and previews before ordering | Done on the rule-based planner, including several edits in one message, corrections, "something else" and questions about the order. The model route is tested against a stand-in provider only, see [Limits](#limits) |
+| M4 | Multi-turn agent that asks when unsure and previews before ordering | Done. Rules answer plain messages, Gemini answers the rest, and the rules take over if Gemini can't. [Who answers what](ARCHITECTURE.md#two-engines) |
 | M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | Done |
 | M6 | Evals | Done, results below |
 | G1 | Streaming with a readable tool trace | Done |
@@ -148,15 +148,16 @@ npm run evals -- --url=https://twiggy-genie-kappa-one.vercel.app --save=no
 ## Deploy
 
 1. Create a Postgres 15+ database, for example on Neon, in Singapore. `vercel.json` places the functions there too.
-2. Import the repository in Vercel and set `DATABASE_URL`. Add `LLM_API_KEY` and `LLM_PROVIDER` if you want a model.
+2. Import the repository in Vercel and set `DATABASE_URL`. Add `LLM_API_KEY` and `LLM_PROVIDER=gemini` for the model; a free key from Google AI Studio is enough.
 3. Deploy and open `/api/health`. It should report 120 restaurants and 3,000 dishes. The first request creates the tables and loads the data.
 
 Any host that runs Node also works: `npm run build && npm start`, with `DATABASE_URL` set.
 
 ## Limits
 
-- **The model route has not run against a real model.** Its streaming, tool calls and fallback are tested with a scripted stand-in that speaks the same protocol. Answer quality with a real model is unmeasured.
-- The planner understands the food, limits and phrasing it has rules for. On requests it had never seen, it got about seven in ten right the first time. Unusual wording gets a question or the closest safe dishes.
+- **A free Gemini key allows 15 requests a minute per model**, and a hard message needs three to five. When several people chat at once, some of those messages fall back to the rules, which get about two in three of them right.
+- **Google reads the messages that go to Gemini**, with the recent chat, diet and allergies. The name and address are left out. On a free plan Google may use them to improve its products, so the start page says who reads them.
+- A message that needs the model takes several seconds. Plain ones take a fraction of one.
 - The dataset labels seven allergens. For anything else, such as sesame, Genie says the menus don't label it and asks a second time.
 - Delivery goes to one of the listed areas in each city, not to a free-form address. No tool accepts an address, which also removes a target for injected text.
 - `is_open` in the dataset decides whether a restaurant is open. `open_hours` is only shown.
@@ -168,5 +169,5 @@ Any host that runs Node also works: `npm run build && npm start`, with `DATABASE
 |---|---|---|
 | Code, tests, evals and documentation | Claude Code (Claude Opus 5.6) | Wrote most of the code and text in this repository from the competition brief, the dataset and a design guide |
 | Interface | The impeccable and website-design-stack skills for Claude Code | Design rules, and an automated check of the finished pages |
-| Every eval request except the 40 sample intents | Claude Code | Written by the same model that wrote the planner, so they share its blind spots |
-| At run time | Optional: Gemini, Groq or OpenRouter | Only when a key is set |
+| Every eval request except the 40 sample intents | Claude Code | Written by the same model that wrote the planner and the prompt, so they share its blind spots |
+| At run time | Gemini 3.5 Flash-Lite, with 3.1 Flash-Lite as backup | Answers the messages the rules can't be trusted with. Groq and OpenRouter also work |

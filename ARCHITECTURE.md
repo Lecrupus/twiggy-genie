@@ -32,7 +32,7 @@ flowchart LR
 1. `/api/genie` checks the session and reads the message with [understand.ts](lib/genie/understand.ts): dish, limits, allergies, quantity, or a yes or no.
 2. Allergies and limits stated in the chat are remembered for the conversation, and unsafe dishes already in the cart are removed. [session.ts](lib/genie/session.ts) adds them to every search and cart call, whether or not the model passes them. The cart stores them when a dish is added, so preview and order check them too.
 3. If the message is only a yes, with no amount or condition in it, and the previous reply was a preview, code calls `place_order` with that preview's confirmation id.
-4. Otherwise either the model or the rule-based planner works with the MCP tools. Each call is streamed to the browser as it starts and ends.
+4. Otherwise the rule-based planner or the model works with the MCP tools ([who answers what](#two-engines)). Each call is streamed to the browser as it starts and ends.
 5. If the cart changed, code calls `preview_order` and shows the card. The model can't skip this step.
 
 ## Data model
@@ -103,11 +103,26 @@ The first layer is a pattern list and can miss new wording. The other two don't 
 
 ### Two engines
 
-With a key, a model runs the conversation through the AI SDK. Without one, after a provider error, or once the daily limit is reached, [rules.ts](lib/genie/rules.ts) takes over with the same tools and the same guardrails. So the live link keeps working when a free tier runs out, and the evals can run without a key or cost.
+Both use the same tools and the same guardrails. [agent.ts](lib/genie/agent.ts) picks one per message:
+
+| Message | Answered by | Why |
+|---|---|---|
+| A yes, a tap on an offered dish, or only plain words ("2 masala dosa under 500", "make it two") | Rules | Exact, about a tenth of a second, and free |
+| Anything else ("chicken biryani for me and a veg one for my wife") | Model | People have more ways to say things than rules can list |
+| The model is busy, broken or over its daily allowance | Backup model, then rules | The live link keeps working when a free plan runs out |
+
+`isPlain` in [understand.ts](lib/genie/understand.ts) makes the choice from a short list of safe words and the dish names. Words that can turn a sentence around, such as "not" and "but", are left out of the list on purpose.
+
+What the model can't do:
+
+- **Order.** It has no `preview_order` or `place_order`. A yes to a question the model asked goes back to the model and never counts as a yes to an order.
+- **Loosen a limit.** Diet, allergies and budget are merged into its calls in [session.ts](lib/genie/session.ts). It can add an allergy it understood from the text, and that one is remembered too, but it can't remove one.
+- **Make up a dish.** It shows choices through `show_options`, which takes dish ids. Names, prices and allergens on the cards come from the tool result.
+- **Start over halfway.** Once a model has changed the cart, no other engine repeats the message. Genie says it was cut off and shows the cart.
 
 The planner has four parts. [understand.ts](lib/genie/understand.ts) turns a message into fields, with [wants.ts](lib/genie/wants.ts) for the dishes and [vocabulary.ts](lib/genie/vocabulary.ts) for spelling. [rules.ts](lib/genie/rules.ts) finds food, and [edits.ts](lib/genie/edits.ts) changes what is in the cart. A message with several edits is split and carried out one by one.
 
-The price is a second code path, and the planner handles only the phrasing it has rules for.
+The price is a second code path. The evals run on both, and the [README](README.md#evals) compares them.
 
 ### Order status comes from the clock
 

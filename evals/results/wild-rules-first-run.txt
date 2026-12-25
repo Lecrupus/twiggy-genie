@@ -1,0 +1,116 @@
+
+✗ W01 (Bengaluru) That thin crispy south indian pancake with the spicy red chutney inside, one please
+  No Mysore Masala Dosa in Masala Dosa (Combo)
+  User: That thin crispy south indian pancake with the spicy red chutney inside, one please
+  Genie: I couldn't find thin pancake on any menu in Bengaluru. I couldn't find red chutney inside on any menu in Bengaluru. These are safe for you and come closest. Want one of them?
+  User: the first one
+  Genie: Masala Dosa (Combo) from Chaat Hub 1, spice 3 of 5. That's ₹343, reaching you in about 37 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-CFB371F4 placed with Chaat Hub 1. ₹343, arriving in about 37 minutes. I'll post updates here.
+
+✗ W02 (Mumbai) My parents are visiting, they're strict vegetarians but I'm craving fish fry. Get me the fish fry and them a veg thali
+  No Fish Fry in Veg Thali (Coastal) (Regular)
+  User: My parents are visiting, they're strict vegetarians but I'm craving fish fry. Get me the fish fry and them a veg thali
+  Genie: No menu here mentions "strict vegetarian", so I went by fish fry. Fish fry doesn't fit your veg diet, so I won't add it. Fish fry doesn't fit your veg diet, so I won't add it. Veg Thali (Coastal) (Regular) from Tadka Cafe 56, spice 2 of 5. That's ₹706, reaching you in about 45 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-AC62F31E placed with Tadka Cafe 56. ₹706, arriving in about 45 minutes. I'll post updates here.
+
+✗ W03 (Pune) kids are hungry, two plates of something not spicy at all, veg
+  Expected 2, got 1
+  User: kids are hungry, two plates of something not spicy at all, veg
+  Genie: Gulab Jamun (Regular) from Chaat Point 23, spice 0 of 5. Also good: Rasmalai (₹151), Jeera Rice (₹286), Dal Makhani (Combo) (₹343). That's ₹151, reaching you in about 34 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-F52A0C96 placed with Chaat Point 23. ₹151, arriving in about 34 minutes. I'll post updates here.
+
+✗ W05 (Hyderabad) hyderabadi chicken biryani
+  Expected 2, got 1
+  User: hyderabadi chicken biryani
+  Genie: Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76, spice 5 of 5. That's ₹286, reaching you in about 24 minutes. Shall I place the order?
+  User: my roommate just texted, double it
+  Genie: I don't know "texted" as a dish here, so I left your order as it is. That's ₹286, reaching you in about 24 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-8487D52E placed with Tiffin Express 76. ₹286, arriving in about 24 minutes. I'll post updates here.
+
+✗ W06 (Delhi) butter chicken
+  Still has Butter Chicken
+  User: butter chicken
+  Genie: Butter Chicken (Special) from Dragon Express 9, spice 2 of 5. That's ₹409, reaching you in about 37 minutes. Shall I place the order?
+  User: ugh I had that yesterday. rogan josh, then
+  Genie: Your cart now has 1 Butter Chicken (Special), 1 Rogan Josh. That's ₹681, reaching you in about 42 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-1BF0E875 placed with Dragon Express 9. ₹681, arriving in about 42 minutes. I'll post updates here.
+
+✗ W07 (Delhi) chole bhature and a gulab jamun
+  No preview to confirm
+  User: chole bhature and a gulab jamun
+  Genie: Chole Bhature from Sweet Kitchen 81, spice 2 of 5. Sweet Kitchen 81 doesn't sell gulab jamun, and one order comes from one restaurant, so that needs a separate order. That's ₹272, reaching you in about 24 minutes. Shall I place the order?
+  User: actually I'm trying to cut down on sweets
+  Genie: Sweet Kitchen 81 has no match that suits you, and one order comes from one restaurant. Gulab Jamun (Combo) from Sweet Co 111 would fit (₹100, 48 min). Shall I replace the cart with that?
+
+✗ W08 (Chennai) kung pao chicken
+  Spice 4 isn't milder than 4
+  User: kung pao chicken
+  Genie: Kung Pao Chicken (Special) from Urban Point 120, spice 4 of 5. That's ₹184, reaching you in about 27 minutes. Shall I place the order?
+  User: my stomach can't take that much chilli these days
+  Genie: No menu here mentions "stomach day", so I went by chilli. Your cart now has 1 Kung Pao Chicken (Special), 1 Chilli Paneer. That's ₹415, reaching you in about 32 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-9A27CFDB placed with Urban Point 120. ₹415, arriving in about 32 minutes. I'll post updates here.
+
+✗ W09 (Bengaluru) kadai paneer
+  ₹184 isn't cheaper than ₹184
+  User: kadai paneer
+  Genie: Kadai Paneer (Combo) from Chaat House 49, spice 4 of 5. That's ₹184, reaching you in about 51 minutes. Shall I place the order?
+  User: ouch, pricey. what else is like that but costs less?
+  Genie: I don't know "ouch" as a dish here, so I left your order as it is. That's ₹184, reaching you in about 51 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-386E9BBA placed with Chaat House 49. ₹184, arriving in about 51 minutes. I'll post updates here.
+
+✗ W10 (Chennai) masala dosa and medu vada
+  Expected 3, got 1,4
+  User: masala dosa and medu vada
+  Genie: Your cart now has 1 Masala Dosa (Large), 1 Medu Vada (Special). That's ₹750, reaching you in about 57 minutes. Shall I place the order?
+  User: we'll need three of the vadas
+  Genie: Your cart now has 1 Masala Dosa (Large), 4 Medu Vada (Special). That's ₹1,977, reaching you in about 57 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-45AB525B placed with Masala Junction 18. ₹1,977, arriving in about 57 minutes. I'll post updates here.
+
+✗ W11 (Pune) paneer butter masala
+  Paneer Butter Masala (Combo) contains dairy
+  User: paneer butter masala
+  Genie: Paneer Butter Masala (Combo) from Coastal Kitchen 113, spice 3 of 5. That's ₹228, reaching you in about 35 minutes. Shall I place the order?
+  User: oh wait, my flatmate is eating too and she gets really ill from anything with milk
+  Genie: I don't know "flatmate" as a dish here, so I left your order as it is. That's ₹228, reaching you in about 35 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-F5A7A70A placed with Coastal Kitchen 113. ₹228, arriving in about 35 minutes. I'll post updates here.
+
+✗ W17 (Mumbai) egg biryani
+  Expected 3, got 1
+  User: egg biryani
+  Genie: Egg Biryani (Special) from Tiffin Co 116, spice 3 of 5. That's ₹228, reaching you in about 42 minutes. Shall I place the order?
+  User: bhai log aa gaye, teen plate chahiye
+  Genie: "aa gaye" naam ki dish yahan nahi hai, toh order waisa hi rakha. Total ₹228, lagbhag 42 minute mein. Order kar doon?
+  User: yes
+  Genie: Ho gaya! Order ORD-77ECBF05, ₹228, lagbhag 42 minute. Updates yahin dunga.
+
+✗ W21 (Mumbai) crab masala
+  Still has Crab
+  User: crab masala
+  Genie: Crab Masala (Large) from Tadka Cafe 56, spice 4 of 5. That's ₹706, reaching you in about 45 minutes. Shall I place the order?
+  User: hmm, too much work to eat. prawns are easier
+  Genie: No menu here mentions "easier", so I went by prawn. Your cart now has 1 Crab Masala (Large), 1 Prawn Curry. That's ₹1,412, reaching you in about 55 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-7F94BE6E placed with Tadka Cafe 56. ₹1,412, arriving in about 55 minutes. I'll post updates here.
+
+ {
+  set: 'wild',
+  engine: 'rule-based planner',
+  date: '2026-12-25T13:50:59.253Z',
+  intents: 30,
+  passed: 18,
+  constraint_violations: 1,
+  avg_tool_calls: 6.1,
+  avg_turns: 2.3,
+  latency_ms_per_turn: { p50: 1801, p95: 3064 },
+  tokens: { input: 0, output: 0 },
+  cost_usd_per_intent: 0
+}

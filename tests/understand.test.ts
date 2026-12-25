@@ -105,8 +105,19 @@ describe("less usual ways to say an edit", () => {
     ["on second thought I'd rather have manchurian", { action: "swap" }], ["hmm my brother wants the same thing", { action: "more", delta: 1 }],
     ["that sounds too fiery for me", { compare: "milder" }], ["that's more than I wanted to spend, got anything lighter on the wallet?", { compare: "cheaper" }],
     ["how hot is it on a scale?", { asks: "label" }], ["We're four friends watching the match, pani puri for everyone", { people: 4 }],
+    ["we'll need three of the vadas", { action: "quantity", target: "vada", quantity: 3 }], ["bhai log aa gaye, teen plate chahiye", { action: "quantity", quantity: 3 }],
+    ["two plates of something not spicy at all, veg", { quantity: 2, spice: "mild" }], ["ouch, pricey. what else is like that but costs less?", { compare: "cheaper" }],
+    ["my stomach can't take that much chilli these days", { spice: "mild", wants: [] }],
     ["I'll have the same as last time", { action: "usual" }], ["we already have two dosas, add a vada", { action: "add" }],
   ])("%s", (text, expected) => expect(understand(text)).toMatchObject(expected));
+});
+
+describe("whose diet it is", () => {
+  it.each([
+    ["we're all vegetarians", "veg", true], ["I'm a strict vegetarian", "veg", true], ["hum shakahari hain", "veg", true], ["we are jains", "jain", true], ["something veg", "veg", false],
+    ["I'm allergic to nuts and want a veg thali", "veg", false], ["my mom is vegetarian, dosa please", "veg", false],
+    ["My parents are visiting, they're strict vegetarians but I'm craving fish fry. Get me the fish fry and them a veg thali", null, false],
+  ])("%s", (text, diet, dietIsPersonal) => expect(understand(text)).toMatchObject({ diet, dietIsPersonal }));
 });
 
 describe("which engine answers", () => {
@@ -118,7 +129,7 @@ describe("an allergy told by what it does", () => {
   it.each([
     ["satay please, but peanuts put me in hospital", ["peanut"]], ["Peanuts? They put me in hospital. Satay please", ["peanut"]], ["my doctor told me to stay off wheat, what can I have?", ["gluten"]], ["milk doesn't agree with me", ["dairy"]], ["doodh se problem hai", ["dairy"]],
     ["soy gives me a rash", ["soy"]], ["nuts make her sick, dosa please", ["peanut", "tree_nut"]], ["my son has trouble with eggs, so butter chicken please", ["egg"]],
-    ["egg biryani, no problem with spice", []], ["my doctor said eat more eggs, egg biryani please", []], ["I had trouble with the last order, get me egg biryani", []], ["egg biryani, not too spicy, that kills me", []], ["peanut chikki", []],
+    ["oh wait, my flatmate is eating too and she gets really ill from anything with milk", ["dairy"]], ["egg biryani, no problem with spice", []], ["my doctor said eat more eggs, egg biryani please", []], ["I had trouble with the last order, get me egg biryani", []], ["egg biryani, not too spicy, that kills me", []], ["peanut chikki", []],
   ])("%s", (text, avoid) => expect(understand(text).avoid).toEqual(avoid));
 });
 

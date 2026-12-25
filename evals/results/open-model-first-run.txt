@@ -1,0 +1,21 @@
+
+✗ O26 (Bengaluru) mushroom risotto
+  No preview to confirm
+  User: mushroom risotto
+  Genie: We don't have mushroom risotto in Bengaluru. Would you like to try some South Indian dishes instead?
+
+ {
+  set: 'open',
+  engine: 'gemini-3.5-flash-lite',
+  turns_by_model: 42,
+  turns_model_failed: 0,
+  date: '2026-12-25T13:53:42.044Z',
+  intents: 30,
+  passed: 29,
+  constraint_violations: 0,
+  avg_tool_calls: 6.1,
+  avg_turns: 2.3,
+  latency_ms_per_turn: { p50: 3442, p95: 13884 },
+  tokens: { input: 356575, output: 3273 },
+  cost_usd_per_intent: 0.00384
+}
