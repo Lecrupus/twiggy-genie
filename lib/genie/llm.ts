@@ -102,12 +102,15 @@ export async function runLlm({ model, history, u, mustAsk, user, state, cart, us
     reasoning: "low", // the rules that need care are in code, and a chat has to answer in a second or two
     instructions: systemPrompt({ user, state, cart, usual, mustAsk }), messages: history,
   });
-  let text = "";
+  // A model may answer before its searches and again after them. Only its last answer counts, and nothing is shown from a run that breaks off.
+  let text = "", step = "";
   for await (const part of result.stream) {
-    if (part.type === "text-delta") { text += part.text; emit({ type: "text", delta: part.text }); }
+    if (part.type === "text-delta") step += part.text;
+    if (part.type === "finish-step") { if (step.trim()) text = step.trim(); step = ""; }
     if (part.type === "error") throw part.error;
     if (part.type === "abort") throw new Error("Stopped: the model took too long.");
   }
+  if (text) emit({ type: "text", delta: text });
   const usage = await result.totalUsage;
   return { text, inputTokens: usage.inputTokens ?? 0, outputTokens: usage.outputTokens ?? 0 };
 }

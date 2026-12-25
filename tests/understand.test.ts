@@ -162,6 +162,6 @@ describe("ask or act", () => {
 
 it("reads a tapped card as a pick, whatever the dish is called", () => {
   const names = [...new Set(dishes.map((d) => d.name))];
-  const wrong = names.filter((name) => { const u = understand(`Option 2: ${name}`); return u.pick !== 2 || u.action !== "order" || !u.wants.every((w) => isKindOf(name, w.query)); });
+  const wrong = names.filter((name) => { const u = understand(`Option 2: ${name}`); return u.pick !== 2 || u.action !== "order" || (u.quantity ?? u.people ?? u.wants[0]?.quantity ?? 1) !== 1 || !u.wants.every((w) => isKindOf(name, w.query)); });
   expect(wrong).toEqual([]);
 });

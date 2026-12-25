@@ -73,8 +73,18 @@ function mismatches(intent: Intent, check: Check, first: { text: string; preview
   return out;
 }
 
+/** A fresh user. The server hands out a limited number a minute, so this waits for the next one. Without a user there is nothing to score, so it stops the run. */
+async function newUser(profile: Intent["profile"]): Promise<string> {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(`${BASE}/api/eval/token`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(profile) });
+    if (res.ok) return ((await res.json()) as { token: string }).token;
+    if (res.status !== 429 || attempt > 3) { console.error(`No test user from ${BASE}: HTTP ${res.status} ${await res.text()}`); process.exit(1); }
+    await new Promise((done) => setTimeout(done, 61_000 - (Date.now() % 60_000)));
+  }
+}
+
 async function runIntent(intent: Intent) {
-  const { token } = (await (await fetch(`${BASE}/api/eval/token`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(intent.profile) })).json()) as { token: string };
+  const token = await newUser(intent.profile);
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   const get = async <T>(path: string) => (await (await fetch(BASE + path, { headers })).json()) as T;
   const orders = async () => (await get<{ orders: { total: number; delivery_address: string; items: { dish_id: string; quantity: number }[] }[] }>("/api/orders")).orders;

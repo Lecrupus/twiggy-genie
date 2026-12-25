@@ -447,8 +447,14 @@ describe("with a language model", () => {
       const card = (await say("do you have pasta? my cousin is mad about it")).options![1]!;
       const r = await say(reply(card.name));
       expect(r.done).toMatchObject({ engine: "rules", fell_back: false });
-      expect(r.preview!.items.map((i) => i.dish_id)).toEqual([card.dish_id]);
+      expect(r.preview!.items.map((i) => [i.dish_id, i.quantity])).toEqual([[card.dish_id, 1]]);
     }
+  });
+
+  it("shows only the model's last answer when it also spoke before searching", async () => {
+    const early = reply({ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: "We have no pasta." }, { type: "text-end", id: "t" }, { type: "tool-call", toolCallId: "s", toolName: "search_restaurants", input: JSON.stringify({ query: "veg hakka noodles" }) });
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [scripted([early, textOf("No pasta, but the noodles are close.")])] });
+    expect((await say("do you have pasta? my cousin is mad about it")).text).toBe("No pasta, but the noodles are close.");
   });
 
   it("doesn't show a dearer dish as the cheaper one", async () => {

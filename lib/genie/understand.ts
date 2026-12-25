@@ -248,7 +248,7 @@ export function understand(message: string): Understood {
   const nameOf = (s = "") => readWants(s).map((w) => w.query).join(" ") || null;
   if (swap) { target = nameOf(swap[1]); wishes = swap[2] ?? ""; }
   else if (remove) { target = nameOf(remove[1]); wishes = ""; }
-  let wants = readWants(wishes);
+  let wants = readWants(wishes.replace(/\b(?:option|number|no\.?)\s*\d\b:?/g, " ")); // the 2 in "option 2" is no amount
   // "2 veg biryani, 1 egg biryani": each dish has its own diet, the order as a whole has none.
   if (diet === "veg" && !dietIsPersonal && wants.length > 1 && wants.some((w) => /\b(egg|chicken|mutton|fish|prawn|crab)\b/.test(w.query))) diet = null;
 
