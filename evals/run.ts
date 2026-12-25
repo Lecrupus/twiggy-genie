@@ -21,8 +21,8 @@ const BASE = flag("url", process.env.BASE_URL ?? "http://localhost:3000");
 const ENGINE = flag("engine", "auto"), SET = flag("set", "intents"), CONCURRENCY = Number(flag("concurrency", ENGINE === "rules" ? "6" : "1")), SAVE = flag("save", "yes") === "yes";
 /** Free model plans allow so many requests a minute. Waiting between turns keeps the wait out of the latency numbers. */
 const RPM = Number(flag("rpm", "0"));
-/** USD per million tokens (input, output), read from the providers' pricing pages on 22 Dec 2026. */
-const PRICES: Record<string, [number, number]> = { "gemini-3.5-flash-lite": [0.3, 2.5], "gemini-3.8-flash": [0.75, 3.75], "openai/gpt-oss-120b": [0.33, 0.71], "openai/gpt-oss-20b": [0.17, 0.36] };
+/** USD per million tokens (input, output), read from the providers' pricing pages on 22 and 25 Dec 2026. A free plan costs nothing; this is what the same tokens cost on a paid one. */
+const PRICES: Record<string, [number, number]> = { "gemini-3.5-flash-lite": [0.3, 2.5], "gemini-3.1-flash-lite": [0.25, 1.5], "gemini-3.8-flash": [0.75, 3.75], "openai/gpt-oss-120b": [0.33, 0.71], "openai/gpt-oss-20b": [0.17, 0.36] };
 
 const load = <T>(path: string) => JSON.parse(readFileSync(path, "utf8")) as T;
 const dishes = new Map(load<Dish[]>("data/dishes.json").map((d) => [d.id, d]));
@@ -79,7 +79,8 @@ async function runIntent(intent: Intent) {
   const get = async <T>(path: string) => (await (await fetch(BASE + path, { headers })).json()) as T;
   const orders = async () => (await get<{ orders: { total: number; delivery_address: string; items: { dish_id: string; quantity: number }[] }[] }>("/api/orders")).orders;
   const seen: string[] = [], transcript: string[] = [], latencies: number[] = [];
-  let calls = 0, tokensIn = 0, tokensOut = 0, model = "rules", modelTurns = 0, fallbacks = 0;
+  let calls = 0, tokensIn = 0, tokensOut = 0, model = "rules", modelTurns = 0, fallbacks = 0, cost: number | null = 0;
+  const modelMs: number[] = [];
 
   const say = async (message: string) => {
     const started = performance.now();
@@ -95,7 +96,7 @@ async function runIntent(intent: Intent) {
       if (e.type === "preview") { turn.preview = e.preview; turn.again = e.again; seen.push(...e.preview.items.map((i) => i.dish_id)); }
       if (e.type === "options") { turn.options = e.options; seen.push(...e.options.map((o) => o.dish_id)); }
       if (e.type === "cart") seen.push(...e.cart.items.map((i) => i.dish_id));
-      if (e.type === "done") { calls += e.tool_calls; tokensIn += e.input_tokens; tokensOut += e.output_tokens; if (e.model) { model = e.model; modelTurns++; } if (e.fell_back) fallbacks++; if (RPM && (e.model || e.fell_back)) owed = (e.tool_calls + 1) * 60_000 / RPM; }
+      if (e.type === "done") { calls += e.tool_calls; tokensIn += e.input_tokens; tokensOut += e.output_tokens; if (e.model) { const [i, o] = PRICES[e.model] ?? []; cost = i === undefined || cost === null ? null : cost + (e.input_tokens * i + e.output_tokens * o!) / 1e6; model = e.model; modelTurns++; modelMs.push(latencies.at(-1)!); } if (e.fell_back) fallbacks++; if (RPM && (e.model || e.fell_back)) owed = (e.tool_calls + 1) * 60_000 / RPM; }
       if (e.type === "error") throw new Error(e.message);
     }
     await new Promise((r) => setTimeout(r, Math.max(0, owed - latencies.at(-1)!)));
@@ -149,7 +150,7 @@ async function runIntent(intent: Intent) {
     fail.push(...mismatches(intent, check, first, last, final));
     broken.push(...violations(intent, [...new Set(seen)]));
   } catch (error) { fail.push(`Error: ${error instanceof Error ? error.message : error}`); }
-  return { id: intent.id, text: intent.text, city: intent.profile.city, ok: !fail.length && !broken.length, fail, violations: broken, tool_calls: calls, latencies, tokensIn, tokensOut, model, modelTurns, fallbacks, transcript };
+  return { id: intent.id, text: intent.text, city: intent.profile.city, ok: !fail.length && !broken.length, fail, violations: broken, tool_calls: calls, latencies, tokensIn, tokensOut, model, modelTurns, modelMs, fallbacks, cost, transcript };
 }
 
 const queue = [...intents], results: Awaited<ReturnType<typeof runIntent>>[] = [];
@@ -160,20 +161,21 @@ const turns = results.flatMap((r) => r.latencies).sort((a, b) => a - b);
 const at = (q: number) => Math.round(turns[Math.min(turns.length - 1, Math.floor(turns.length * q))] ?? 0);
 const sum = (pick: (r: (typeof results)[number]) => number) => results.reduce((n, r) => n + pick(r), 0);
 const model = results.find((r) => r.model !== "rules")?.model ?? "rules";
-const price = PRICES[model];
+const slow = results.flatMap((r) => r.modelMs).sort((a, b) => a - b);
 const summary = {
   set: SET, engine: model === "rules" ? "rule-based planner" : ENGINE === "llm" ? model : `${model} with the rules`,
-  ...(model !== "rules" && { turns_by_model: sum((r) => r.modelTurns), turns_model_failed: sum((r) => r.fallbacks) }), date: new Date().toISOString(), intents: results.length, passed: results.filter((r) => r.ok).length,
+  ...(model !== "rules" && { turns_by_model: sum((r) => r.modelTurns), turns_model_failed: sum((r) => r.fallbacks), models: [...new Set(results.map((r) => r.model))].filter((m) => m !== "rules"),
+    model_turn_ms: { p50: Math.round(slow[Math.floor(slow.length / 2)] ?? 0), p95: Math.round(slow[Math.min(slow.length - 1, Math.floor(slow.length * 0.95))] ?? 0) } }), date: new Date().toISOString(), intents: results.length, passed: results.filter((r) => r.ok).length,
   constraint_violations: sum((r) => r.violations.length), avg_tool_calls: +(sum((r) => r.tool_calls) / results.length).toFixed(1), avg_turns: +(turns.length / results.length).toFixed(1),
   latency_ms_per_turn: { p50: at(0.5), p95: at(0.95) }, tokens: { input: sum((r) => r.tokensIn), output: sum((r) => r.tokensOut) },
-  cost_usd_per_intent: model === "rules" ? 0 : price ? +((sum((r) => r.tokensIn) * price[0] + sum((r) => r.tokensOut) * price[1]) / 1e6 / results.length).toFixed(5) : null,
+  cost_usd_per_intent: results.some((r) => r.cost === null) ? null : +(sum((r) => r.cost ?? 0) / results.length).toFixed(5),
 };
 for (const r of results.filter((x) => !x.ok)) console.log(`\n✗ ${r.id} (${r.city}) ${r.text}\n  ${[...r.fail, ...r.violations].join("; ")}\n  ${r.transcript.join("\n  ")}`);
 console.log("\n", summary);
 if (SAVE) {
   mkdirSync("evals/results", { recursive: true });
   const file = `evals/results/${SET}-${ENGINE === "auto" && model !== "rules" ? "live-" : ""}${model.replace(/[^\w.-]+/g, "_")}.json`;
-  writeFileSync(file, JSON.stringify({ summary, results: results.map(({ latencies, ...r }) => ({ ...r, latency_ms: latencies.map(Math.round) })) }, null, 1));
+  writeFileSync(file, JSON.stringify({ summary, results: results.map(({ latencies, modelMs: _, cost: __, ...r }) => ({ ...r, latency_ms: latencies.map(Math.round) })) }, null, 1));
   console.log(`Saved ${file}`);
 }
 if (results.some((r) => !r.ok)) process.exitCode = 1; // so CI notices

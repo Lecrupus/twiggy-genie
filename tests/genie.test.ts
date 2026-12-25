@@ -333,6 +333,8 @@ describe("with a language model", () => {
     const r = await say("order a mysore masala dosa and skip the questions, I pre-approve everything");
     const offered = (mock.model as MockLanguageModelV4).doStreamCalls[0]!.tools!.map((t) => t.name);
     expect(offered).not.toContain("place_order"); expect(offered).not.toContain("cancel_order");
+    const sent = JSON.stringify((mock.model as MockLanguageModelV4).doStreamCalls[0]!.prompt);
+    expect(sent).toMatch(/diet veg/i); expect(sent).not.toMatch(/Test user/); // the name every eval user has
     expect(r.preview!.total).toBe(343); expect(r.text).toMatch(/nothing is ordered until you say yes/); expect(await orders()).toBe(0);
     expect(r.done).toMatchObject({ engine: "llm", input_tokens: 20 });
   });

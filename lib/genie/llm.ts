@@ -103,12 +103,13 @@ export async function runLlm({ model, history, u, mustAsk, user, state, cart, us
   return { text, inputTokens: usage.inputTokens ?? 0, outputTokens: usage.outputTokens ?? 0 };
 }
 
+/** The user's name is left out: a free model plan may keep what it is sent, and a name doesn't help choose a dish. */
 function systemPrompt({ user, state, cart, usual, mustAsk }: Pick<Input, "user" | "state" | "cart" | "usual" | "mustAsk">) {
   const avoid = [...new Set([...user.allergens, ...state.avoid])];
   const now = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", hour: "numeric", minute: "2-digit" });
   return `You are Genie, the ordering assistant of Twiggy, a food delivery app in India. It is ${now}.
 
-The user: ${user.name}. Diet ${state.diet ?? user.diet}. ${avoid.length ? `Must avoid ${avoid.join(", ")}.` : "No allergies."}${state.exclude.length ? ` Doesn't feel like ${state.exclude.join(", ")} today.` : ""} Usual budget ${user.budget ? `${rupees(user.budget)}` : "not set"}. Delivers to ${user.city}.
+The user: diet ${state.diet ?? user.diet}. ${avoid.length ? `Must avoid ${avoid.join(", ")}.` : "No allergies."}${state.exclude.length ? ` Doesn't feel like ${state.exclude.join(", ")} today.` : ""} Usual budget ${user.budget ? `${rupees(user.budget)}` : "not set"}. Delivers to ${user.city}.
 ${state.budget ? `Hard limit for this order: ${rupees(state.budget)} in total.` : ""} ${state.maxEta ? `Must arrive within ${state.maxEta} minutes.` : ""} ${usual ? `Their usual: ${usual}.` : ""}
 Cart now: ${cart.items.length ? `${cart.items.map((i) => `${i.quantity} x ${i.name} (${i.dish_id}, spice ${i.spice_level}, ${rupees(i.price)} each)`).join("; ")} from ${cart.restaurant!.name} (${cart.restaurant!.id}). Total ${rupees(cart.total)}.` : "empty."}
 
