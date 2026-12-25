@@ -453,6 +453,16 @@ describe("with a language model", () => {
     }
   });
 
+  it("says that a card from another restaurant replaces the cart", async () => {
+    const mock = scripted([textOf("No momos, but we have Pani Puri and Vada Pav.")]);
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [mock] });
+    const { preview } = await say("veg hakka noodles");
+    const r = await say("any momos around? my cousin is mad about them");
+    expect(r.options!.every((o) => o.replaces && o.restaurant !== preview!.restaurant!.name)).toBe(true);
+    expect(r.text).toMatch(/replaces your cart/);
+    expect((await say(`Option 1: ${r.options![0]!.name}`)).preview!.items.map((i) => i.dish_id)).toEqual([r.options![0]!.dish_id]);
+  });
+
   it("shows only the model's last answer when it also spoke before searching", async () => {
     const early = reply({ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: "We have no pasta." }, { type: "text-end", id: "t" }, { type: "tool-call", toolCallId: "s", toolName: "search_restaurants", input: JSON.stringify({ query: "veg hakka noodles" }) });
     const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [scripted([early, textOf("No pasta, but the noodles are close.")])] });

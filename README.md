@@ -63,7 +63,7 @@ npm run dev        # http://localhost:3000
 Without `DATABASE_URL` the app runs on PGlite, which is Postgres compiled to WebAssembly, and stores its data in `.data/`. Without `LLM_API_KEY` Genie runs on its rule-based planner alone. With one, a model answers the messages the rules can't be trusted with. [.env.example](.env.example) explains each setting; copy it to `.env.local` to change any.
 
 ```bash
-npm test           # 382 tests
+npm test           # 383 tests
 npm run typecheck
 npm run evals      # needs the server running
 ```

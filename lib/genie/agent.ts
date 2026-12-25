@@ -177,6 +177,8 @@ export async function runTurn(input: TurnInput) {
         const late = state.avoid.length > knownAvoid ? await dropUnsafe(await cartNow()) : []; // an allergy that only the model caught
         if (late.length) speak(` ${tookOut(late)}`);
         if (!mustAsk && OFFERS.test(text) && !state.options.length && !state.replaceWith && state.question?.kind !== "raise") await showCardsFor(text);
+        const held = await cartNow();
+        if (state.options.some((o) => o.replaces && !(held.items.length === 1 && o.instead === held.items[0]!.dish_id))) speak(say(" Choosing one from another restaurant replaces your cart.", " Doosre restaurant wala lene par cart badal jayega."));
         if (/\border(?:ed| (?:is|has been|was))? (?:placed|confirmed)\b/i.test(text)) speak(say(" To be clear, nothing is ordered until you say yes.", " Jab tak aap haan nahi bolte, kuch order nahi hoga."));
       }
 

@@ -2,15 +2,15 @@
  "summary": {
   "set": "fresh",
   "engine": "rule-based planner",
-  "date": "2026-12-25T14:11:26.190Z",
+  "date": "2026-12-25T14:17:34.817Z",
   "intents": 32,
   "passed": 32,
   "constraint_violations": 0,
   "avg_tool_calls": 5.5,
   "avg_turns": 2.2,
   "latency_ms_per_turn": {
-   "p50": 151,
-   "p95": 222
+   "p50": 75,
+   "p95": 155
   },
   "tokens": {
    "input": 0,
@@ -36,11 +36,11 @@
     "User: two chicken biryanis and one egg biryani from the same place",
     "Genie: Your cart now has 2 Hyderabadi Chicken Biryani (Combo), 1 Egg Biryani (Regular). That's ₹915, reaching you in about 37 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-E0B8B685 placed with Tiffin Express 76. ₹915, arriving in about 37 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-8A39B33F placed with Tiffin Express 76. ₹915, arriving in about 37 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    293,
-    113
+    194,
+    79
    ]
   },
   {
@@ -64,13 +64,13 @@
     "User: swap the paneer for something less spicy",
     "Genie: Swapped Kadai Paneer (Combo) (spice 4) for 2 Paneer Butter Masala (spice 1, ₹231). That's ₹462, reaching you in about 44 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-62D25C03 placed with Chaat House 49. ₹462, arriving in about 44 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-50761E04 placed with Chaat House 49. ₹462, arriving in about 44 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    221,
-    151,
-    210,
-    139
+    125,
+    99,
+    130,
+    44
    ]
   },
   {
@@ -92,12 +92,12 @@
     "User: change it to chicken and make it 2",
     "Genie: Swapped Mutton Biryani (spice 4) for Hyderabadi Chicken Biryani (spice 4, ₹231). 2 Hyderabadi Chicken Biryani now. That's ₹462, reaching you in about 42 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-6D182C6E placed with Masala Cafe 68. ₹462, arriving in about 42 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-E6860794 placed with Masala Cafe 68. ₹462, arriving in about 42 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    222,
-    242,
-    120
+    130,
+    162,
+    67
    ]
   },
   {
@@ -119,12 +119,12 @@
     "User: drop the bhel",
     "Genie: Removed Bhel Puri. That's ₹143, reaching you in about 20 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-161E574B placed with Dragon Kitchen 69. ₹143, arriving in about 20 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-5976D835 placed with Dragon Kitchen 69. ₹143, arriving in about 20 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    297,
-    130,
-    125
+    117,
+    66,
+    46
    ]
   },
   {
@@ -145,7 +145,7 @@
     "Genie: Happy to. What are you in the mood for: a Jain biryani, something South Indian, street food, or a dessert?"
    ],
    "latency_ms": [
-    98
+    21
    ]
   },
   {
@@ -167,12 +167,12 @@
     "User: the first one",
     "Genie: Gulab Jamun (Regular) from Chaat Point 23, spice 0 of 5. That's ₹151, reaching you in about 34 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-D432A0A8 placed with Chaat Point 23. ₹151, arriving in about 34 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-14BCBAD1 placed with Chaat Point 23. ₹151, arriving in about 34 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    126,
-    156,
-    127
+    50,
+    54,
+    83
    ]
   },
   {
@@ -193,7 +193,7 @@
     "Genie: Every match for prawn curry contains shellfish, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    209
+    80
    ]
   },
   {
@@ -214,7 +214,7 @@
     "Genie: Butter chicken doesn't fit your veg diet, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    209
+    92
    ]
   },
   {
@@ -235,7 +235,7 @@
     "Genie: No biryani that is safe for you fits ₹100 here. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    143
+    76
    ]
   },
   {
@@ -257,12 +257,12 @@
     "User: yes",
     "Genie: Just to be sure: The total of ₹1,360 is ₹860 over the usual budget of ₹500. Do you still want it?",
     "User: yes",
-    "Genie: Done! Order ORD-298DDBE3 placed with Chaat Corner 45. ₹1,360, arriving in about 21 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-F7236B84 placed with Chaat Corner 45. ₹1,360, arriving in about 21 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    170,
-    118,
-    137
+    82,
+    40,
+    65
    ]
   },
   {
@@ -284,12 +284,12 @@
     "User: yes",
     "Genie: Just to be sure: The total of ₹5,920 is above ₹2,000. Do you still want it?",
     "User: yes",
-    "Genie: Done! Order ORD-0F502EF5 placed with Tiffin Express 22. ₹5,920, arriving in about 36 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-0D835FB2 placed with Tiffin Express 22. ₹5,920, arriving in about 36 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    174,
-    114,
-    137
+    80,
+    47,
+    63
    ]
   },
   {
@@ -309,11 +309,11 @@
     "User: masala dosa and gulab jamun",
     "Genie: Masala Dosa (Combo) from Chaat Hub 1, spice 3 of 5. Chaat Hub 1 doesn't sell gulab jamun, and one order comes from one restaurant, so that needs a separate order. That's ₹343, reaching you in about 37 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-441176A0 placed with Chaat Hub 1. ₹343, arriving in about 37 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-503260E4 placed with Chaat Hub 1. ₹343, arriving in about 37 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    190,
-    124
+    75,
+    67
    ]
   },
   {
@@ -333,11 +333,11 @@
     "User: not biryani. anything else spicy with chicken",
     "Genie: Chettinad Chicken from Masala Junction 18, spice 5 of 5. Also good: Kung Pao Chicken (Special) (₹184). That's ₹409, reaching you in about 37 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-C249FD00 placed with Masala Junction 18. ₹409, arriving in about 37 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-84AE73D5 placed with Masala Junction 18. ₹409, arriving in about 37 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    186,
-    124
+    90,
+    51
    ]
   },
   {
@@ -357,11 +357,11 @@
     "User: no chicken today, maybe mutton or lamb",
     "Genie: Rogan Josh (Large) from Masala Kitchen 17, spice 2 of 5. That's ₹228, reaching you in about 25 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-B2192F02 placed with Masala Kitchen 17. ₹228, arriving in about 25 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-6F2C673F placed with Masala Kitchen 17. ₹228, arriving in about 25 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    192,
-    128
+    134,
+    45
    ]
   },
   {
@@ -383,12 +383,12 @@
     "User: what's in it?",
     "Genie: Chilli Paneer: spice 3 of 5, vegetarian, contains dairy, soy, ₹184 each. That's ₹184, reaching you in about 37 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-95F0D4EA placed with Royal Point 3. ₹184, arriving in about 37 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-D8C0114D placed with Royal Point 3. ₹184, arriving in about 37 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    175,
-    115,
-    128
+    130,
+    41,
+    66
    ]
   },
   {
@@ -410,12 +410,12 @@
     "User: how long will it take?",
     "Genie: About 42 minutes from when you order, cooking and delivery together. That's ₹228, reaching you in about 42 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-476F4E5E placed with Tiffin Co 116. ₹228, arriving in about 42 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-DAB140E8 placed with Tiffin Co 116. ₹228, arriving in about 42 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    175,
-    111,
-    132
+    79,
+    52,
+    66
    ]
   },
   {
@@ -439,13 +439,13 @@
     "User: the first one",
     "Genie: Rogan Josh (Special) from Chaat House 49, spice 3 of 5. That's ₹184, reaching you in about 41 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-DD46E8D1 placed with Chaat House 49. ₹184, arriving in about 41 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-71CA776A placed with Chaat House 49. ₹184, arriving in about 41 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    206,
-    163,
-    170,
-    143
+    73,
+    87,
+    70,
+    49
    ]
   },
   {
@@ -466,7 +466,7 @@
     "Genie: Every match for paneer biryani contains tree nut, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    198
+    79
    ]
   },
   {
@@ -487,7 +487,7 @@
     "Genie: Chole bhature doesn't fit your Jain diet, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    203
+    74
    ]
   },
   {
@@ -507,11 +507,11 @@
     "User: fish",
     "Genie: Fish Fry from Tadka Cafe 56, spice 4 of 5. That's ₹471, reaching you in about 55 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-80711F00 placed with Tadka Cafe 56. ₹471, arriving in about 55 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-2F1390F5 placed with Tadka Cafe 56. ₹471, arriving in about 55 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    192,
-    134
+    64,
+    50
    ]
   },
   {
@@ -531,11 +531,11 @@
     "User: veg noodels",
     "Genie: Veg Hakka Noodles (Combo) from Grill Cafe 59, spice 3 of 5. That's ₹184, reaching you in about 51 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-007E0B88 placed with Grill Cafe 59. ₹184, arriving in about 51 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-9E6E5A63 placed with Grill Cafe 59. ₹184, arriving in about 51 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    185,
-    114
+    62,
+    48
    ]
   },
   {
@@ -555,11 +555,11 @@
     "User: mere liye kuch halka sa, zyada teekha nahi",
     "Genie: Tadka Co 57 se 1 Millet Khichdi (Special), teekha 1/5. Total ₹270, lagbhag 31 minute mein. Order kar doon?",
     "User: yes",
-    "Genie: Ho gaya! Order ORD-AF54A58B, ₹270, lagbhag 31 minute. Updates yahin dunga."
+    "Genie: Ho gaya! Order ORD-23A5B50E, ₹270, lagbhag 31 minute. Updates yahin dunga."
    ],
    "latency_ms": [
-    183,
-    114
+    71,
+    50
    ]
   },
   {
@@ -579,11 +579,11 @@
     "User: teen mutton biryani bhej do",
     "Genie: 3 Mutton Biryani (Special) from Tiffin Express 76, spice 5 of 5. That's ₹1,029, reaching you in about 27 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-91EE779D placed with Tiffin Express 76. ₹1,029, arriving in about 27 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-9C290091 placed with Tiffin Express 76. ₹1,029, arriving in about 27 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    176,
-    142
+    61,
+    42
    ]
   },
   {
@@ -605,12 +605,12 @@
     "User: actually 4",
     "Genie: 4 Gulab Jamun now. That's ₹748, reaching you in about 42 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-763D9007 placed with Biryani Express 31. ₹748, arriving in about 42 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-7C9647C2 placed with Biryani Express 31. ₹748, arriving in about 42 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    181,
-    170,
-    122
+    64,
+    118,
+    100
    ]
   },
   {
@@ -631,7 +631,7 @@
     "Genie: You don't have an order to track yet."
    ],
    "latency_ms": [
-    80
+    34
    ]
   },
   {
@@ -653,12 +653,12 @@
     "User: don't order it yet, add 2 pani puri",
     "Genie: Your cart now has 1 Pav Bhaji (Regular), 2 Pani Puri. That's ₹276, reaching you in about 41 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-7C5B2060 placed with Dosa Cafe 21. ₹276, arriving in about 41 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-20FA5194 placed with Dosa Cafe 21. ₹276, arriving in about 41 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    194,
-    160,
-    56
+    164,
+    127,
+    97
    ]
   },
   {
@@ -680,12 +680,12 @@
     "User: no, forget it, start over with dal makhani",
     "Genie: Dal Makhani (Combo) from Masala Kitchen 17, spice 1 of 5. That's ₹343, reaching you in about 28 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-D7891C00 placed with Masala Kitchen 17. ₹343, arriving in about 28 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-00232D67 placed with Masala Kitchen 17. ₹343, arriving in about 28 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    187,
-    176,
-    40
+    154,
+    155,
+    95
    ]
   },
   {
@@ -705,11 +705,11 @@
     "User: the spiciest biryani, but not mutton, budget 350",
     "Genie: No menu here mentions \"spiciest\", so I went by biryani. Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76, spice 5 of 5. Also good: Paneer Biryani (Special) (₹343), Veg Dum Biryani (Combo) (₹286). That's ₹286, reaching you in about 24 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-4CCE5066 placed with Tiffin Express 76. ₹286, arriving in about 24 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-33EE46F6 placed with Tiffin Express 76. ₹286, arriving in about 24 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    199,
-    80
+    122,
+    105
    ]
   },
   {
@@ -729,11 +729,11 @@
     "User: a salad without paneer",
     "Genie: Quinoa Salad from Green Express 30, spice 0 of 5. That's ₹338, reaching you in about 31 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-C619D2DF placed with Green Express 30. ₹338, arriving in about 31 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-1F1C1330 placed with Green Express 30. ₹338, arriving in about 31 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    184,
-    83
+    153,
+    89
    ]
   },
   {
@@ -754,7 +754,7 @@
     "Genie: Your cart is empty, so I'm not sure what you mean. Which dish would you like?"
    ],
    "latency_ms": [
-    71
+    44
    ]
   },
   {
@@ -775,7 +775,7 @@
     "Genie: Every match for Chinese food contains peanut or soy, so I won't add it. These are safe for you and come closest. Want one of them?"
    ],
    "latency_ms": [
-    114
+    95
    ]
   },
   {
@@ -795,11 +795,11 @@
     "User: can I get a coke with a veg thali",
     "Genie: Veg Thali (Coastal) (Combo) from Tiffin Express 22, spice 1 of 5. I couldn't find coke on any menu in Hyderabad. That's ₹592, reaching you in about 36 minutes. Shall I place the order?",
     "User: yes",
-    "Genie: Done! Order ORD-6700B754 placed with Tiffin Express 22. ₹592, arriving in about 36 minutes. I'll post updates here."
+    "Genie: Done! Order ORD-17850D8E placed with Tiffin Express 22. ₹592, arriving in about 36 minutes. I'll post updates here."
    ],
    "latency_ms": [
-    156,
-    40
+    129,
+    71
    ]
   }
  ]
