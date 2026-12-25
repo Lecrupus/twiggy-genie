@@ -189,7 +189,7 @@ export async function runTurn(input: TurnInput) {
           const r = await tools.call<Search>("search_restaurants", { query, max_price: state.budget ?? undefined, max_eta_minutes: state.maxEta ?? undefined });
           return r.ok ? rank(r.data.restaurants, query, user.budget, u.quantity ?? u.people ?? 1).find((o) => baseName(o.name) === query && (!than || improves(u.compare, o, than))) : undefined;
         }));
-        state.options = cards.filter((o) => o !== undefined).map((o) => ({ ...o, replaces: Boolean(now.restaurant && now.restaurant.id !== o.restaurant_id) }));
+        state.options = cards.filter((o) => o !== undefined).map((o) => ({ ...o, replaces: Boolean(now.restaurant && now.restaurant.id !== o.restaurant_id), instead: u.compare ? than?.dish_id : undefined }));
         if (state.options.length) emit({ type: "options", options: state.options });
       }
 

@@ -56,7 +56,9 @@ export class ToolSession {
   private withLimits(name: string, input: Args): Args {
     const args = { ...input };
     if (TAKES_LIMITS.has(name)) {
-      const said = Array.isArray(args.avoid_allergens) ? (args.avoid_allergens as string[]) : [];
+      const listed = Array.isArray(args.avoid_allergens) ? (args.avoid_allergens as string[]) : [];
+      const said = listed.filter((a) => !/^(non[\s_-]?veg\w*|meat|veg\w*|jain)$/i.test(a)); // a diet, which the model sometimes files under allergies
+      if (said.length < listed.length) { args.avoid_allergens = said; args.diet ??= "veg"; }
       // An allergy only the model understood ("she swells up after shrimp") is remembered like any other. It can add to the list, never shorten it.
       this.state.avoid = [...new Set([...this.state.avoid, ...normaliseAllergens(said).filter(isTracked)])];
       const avoid = [...new Set([...said, ...this.state.avoid])];

@@ -63,7 +63,7 @@ npm run dev        # http://localhost:3000
 Without `DATABASE_URL` the app runs on PGlite, which is Postgres compiled to WebAssembly, and stores its data in `.data/`. Without `LLM_API_KEY` Genie runs on its rule-based planner alone. With one, a model answers the messages the rules can't be trusted with. [.env.example](.env.example) explains each setting; copy it to `.env.local` to change any.
 
 ```bash
-npm test           # 310 tests
+npm test           # 376 tests
 npm run typecheck
 npm run evals      # needs the server running
 ```
@@ -102,46 +102,63 @@ Anyone reading this can use these accounts, so carts and orders in them are shar
 
 `npm run evals` sends each request through the same HTTP API the browser uses, answers follow-up questions, confirms the order and then judges the result. It compares every dish that was offered, added or ordered with the raw dataset files, not with what the server reports. [evals/checks.json](evals/checks.json) adds what each request must lead to, so a safe order for the wrong dish counts as a failure.
 
-Results on 22 December 2026, with the **rule-based planner**, a production build and Postgres 19 on one laptop:
+### How well it does on requests it has never seen
 
-| Set | Task success | Constraint violations | Tool calls | Latency per turn, p50 / p95 | Cost |
-|---|---|---|---|---|---|
-| 40 sample intents from the dataset | 40/40 | 0 | 4.1 | 654 / 1,692 ms | ₹0 |
-| 30 held-out requests | 30/30 | 0 | 4.6 | 588 / 916 ms | ₹0 |
-| 30 unseen | 30/30 | 0 | 5.6 | 492 / 785 ms | ₹0 |
-| 32 fresh | 32/32 | 0 | 5.5 | 513 / 821 ms | ₹0 |
-| 40 blind | 40/40 | 0 | 6.1 | 517 / 839 ms | ₹0 |
-| 30 final | 30/30 | 0 | 6.6 | 539 / 899 ms | ₹0 |
+This is the number that matters. Two sets of 30 requests were written and committed before anything ran on them ([open.json](evals/open.json), then [wild.json](evals/wild.json)), with wording like "I already have rice at home" and "two more people just walked in, same for them". These are the first runs, on 25 December 2026:
 
-Latency was measured with six conversations at once on a laptop running on battery. Earlier the same day the first three sets took 59 to 70 ms per turn (p50). The older build is now just as slow on that laptop, so the difference comes from the machine and not from the code.
+| Set | Rules alone | Gemini 3.5 Flash-Lite |
+|---|---|---|
+| 30 open requests | 19/30, **1 violation** | **29/30**, 0 violations (the model answered every message) |
+| 30 wild requests | 18/30, **1 violation** | **26/30**, 0 violations (as shipped: plain messages on the rules, the rest on the model) |
 
-**These scores come after fixing what each set exposed, so they do not predict how Genie does on new requests.** Each set was written after the previous one had been fixed, and its first run is the better guide:
+So a new request in everyday words has about a nine in ten chance of going right the first time. On the rules alone it is about six in ten. The full logs are in [evals/results](evals/results), in the files ending in `first-run.txt`.
 
-| Set, in the order written | First run with the strict judge | Constraint violations |
+Three things to know about these runs:
+
+- After the rules' first run and before the model's, I fixed the violation it had found (below) in code both engines share. That fix may account for one of the model's 29.
+- The first run on the wild set was printed as 26/30 with 1 violation. The judge had counted a dish shown before the person mentioned the allergy. Genie had taken it out of the cart in the next reply. The judge now leaves out dishes from before the allergy, for both engines.
+- The rules' violation on the wild set was real: told "my flatmate gets really ill from anything with milk", they kept a paneer curry in the cart and ordered it after a yes.
+
+### After fixing what those runs showed
+
+@@TABLE@@
+
+These scores do not predict how Genie does on new requests, because the failures in each set were fixed before them. @@NOTE@@
+
+The free plan costs nothing. At the paid price, a request costs about @@COST@@ in tokens. A turn that needs the model takes @@MS@@ (p50 / p95), nearly all of it waiting for Gemini. A plain one takes well under a second.
+
+### What the evals caught
+
+- **Peanuts for someone they "put in hospital" (open set).** The rules knew "allergic to peanuts" but not an allergy told by what it does. They read "peanut" as a wish, offered Peanut Chikki and ordered it. [`readAvoid`](lib/genie/understand.ts) now knows what an allergic reaction sounds like, for both engines. The model can also report an allergy the code missed, and Genie remembers it for the rest of the chat.
+- **An order without a yes (final set).** "Do kar do" means "make it two", but `do` is also Hindi for "do it", so Genie took it as a yes and placed the order. [`readConsent`](lib/genie/understand.ts) now treats a message with an amount in it as an edit, never as consent.
+- **Milk for someone who can't have it (unseen set).** The planner did not connect "lactose intolerant" with the dataset's `dairy` label, offered two desserts with milk and ordered one. The words people use for an allergy now go through one function, [`normaliseAllergens`](lib/domain/guardrails.ts).
+- **A model that never answers.** The backup model once took three minutes over "dal makhani". Each step now has 12 seconds, then the next engine takes over.
+
+Testing by hand found another: "no peanuts" as the reply to a preview counted as a plain no, and the allergy was lost. All of these have tests now.
+
+### Earlier sets
+
+The first six sets were used to build the rules, on 22 December. Each was written after the one before it had been fixed, so its first run was on new requests:
+
+| Set, in the order written | First run, rules alone | Constraint violations |
 |---|---|---|
 | 40 sample intents | 38/40 (reported as 37; one of my checks was wrong) | 0 |
 | 30 held-out | 13/30 | 0 |
 | 30 unseen | 18/30 | **2** |
 | 32 fresh | 22/32 | 0 |
 | 40 blind | 30/40 | 0 |
-| 30 final | **21/30** (one check was wrong: it asked for a dish that city doesn't sell) | **1** |
-
-So expect the planner to get about seven in ten new requests right the first time. The misses are mostly unusual wording, where it asks again or offers the wrong dish in the preview.
-
-The violations were real bugs:
-
-- **An order without a yes (final set).** "Do kar do" means "make it two", but `do` is also Hindi for "do it", so Genie took it as a yes and placed the order. [`readConsent`](lib/genie/understand.ts) now treats a message with an amount in it as an edit, never as consent.
-- **Milk for someone who can't have it (unseen set).** The planner did not connect "lactose intolerant" with the dataset's `dairy` label, offered two desserts with milk and ordered one. The words people use for an allergy now go through one function, [`normaliseAllergens`](lib/domain/guardrails.ts).
-
-Testing by hand found a third: "no peanuts" as the reply to a preview counted as a plain no, and the allergy was lost. All three have tests now.
+| 30 final | 21/30 (one check was wrong: it asked for a dish that city doesn't sell) | **1** |
 
 The first version of the judge gave the held-out set 29/30, because it accepted any safe order. Checking for the dish that was asked for brought that down to 13/30 and showed what needed work.
 
-The planner's cost is zero because it calls no model. There are no model results here yet. With `LLM_API_KEY` set, `npm run evals` measures the model, including tokens and cost, and saves the result next to the others in [evals/results](evals/results).
+### Run them yourself
+
+With `LLM_API_KEY` set, the script measures the model too, with tokens and cost. `--rpm` keeps it within a free plan's limit.
 
 ```bash
-npm run evals                                   # 40 sample intents, on whatever the server is set up with
-npm run evals -- --engine=rules --set=final     # or heldout, unseen, fresh, blind
+npm run evals -- --rpm=18                       # 40 sample intents, on whatever the server is set up with
+npm run evals -- --rpm=18 --set=wild            # or open, final, blind, fresh, unseen, heldout
+npm run evals -- --engine=rules --set=final     # the rules alone; no key needed
 npm run evals -- --url=https://twiggy-genie-kappa-one.vercel.app --save=no
 ```
 

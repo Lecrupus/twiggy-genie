@@ -458,6 +458,23 @@ describe("with a language model", () => {
     expect((await say("yes")).preview!.items.map((i) => i.dish_id)).toEqual([other.id]);
   });
 
+  it("reads \"nonveg\" among the allergies as a diet", async () => {
+    const mock = scripted([callOf("search_restaurants", { query: "thali", avoid_allergens: ["nonveg"] }), textOf("There is a veg thali.")]);
+    const { say } = await chat({ diet: "nonveg", city: "Mumbai" }, { engine: undefined, models: [mock] });
+    const r = await say("my grandmother only has thalis");
+    expect(r.starts[0]!.args).toMatchObject({ diet: "veg" }); expect(r.starts[0]!.args.avoid_allergens ?? []).toEqual([]);
+  });
+
+  it("swaps in the cheaper dish that was picked from the model's cards", async () => {
+    const cheap = dishes.find((d) => d.id === "D0769")!; // Rasmalai (Large), ₹124, the best rated one in Bengaluru
+    const mock = scripted([callOf("search_restaurants", { query: "rasmalai", max_price: 183 }), callOf("show_options", { dish_ids: [cheap.id] }), textOf("How about this one?")]);
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [mock] });
+    await say("kadai paneer");
+    const offer = await say("my grandmother calls that pricey, what else is like it but cheaper?");
+    expect(offer.options!.map((o) => o.dish_id)).toEqual([cheap.id]);
+    expect((await say("the first one")).preview!.items.map((i) => i.dish_id)).toEqual([cheap.id]);
+  });
+
   it("remembers an allergy that only the model understood, and clears the cart of it", async () => {
     const mock = scripted([callOf("search_restaurants", { query: "dosa", avoid_allergens: ["dairy"] }), textOf("Noted.")]);
     const { say } = await chat({ diet: "nonveg", city: "Bengaluru" }, { engine: undefined, models: [mock] });
