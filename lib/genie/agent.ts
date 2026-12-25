@@ -8,8 +8,10 @@ import type { Dish, User } from "../domain/types";
 import { configuredModels, runLlm, type Model } from "./llm";
 import { runRules } from "./rules";
 import { ToolSession } from "./session";
+import { baseName, improves, rank, type Search } from "./turn";
 import { newState, type EngineName, type GenieEvent, type GenieState, type Preview } from "./types";
 import { isPlain, isTooVague, setsLimits, understand, type Understood } from "./understand";
+import { DISH_NAMES } from "./vocabulary";
 import { rupees } from "../domain/money";
 
 interface TurnInput {
@@ -147,7 +149,7 @@ export async function runTurn(input: TurnInput) {
         for (const { model, id } of models) {
           try {
             const out = await runLlm({
-              model, history, u, mustAsk, user, state, cart, tools, emit, signal: input.signal, retries: models.length > 1 ? 0 : 1,
+              model, history, u, mustAsk, user, state, cart, tools, emit, signal: input.signal,
               usual: usual ? `${usual.quantity} x ${usual.name} (${usual.dish_id}) from ${usual.restaurant_name}` : null,
             });
             engine = "llm"; modelId = id; inputTokens = out.inputTokens; outputTokens = out.outputTokens;
@@ -172,7 +174,23 @@ export async function runTurn(input: TurnInput) {
         else if (!state.question && text.includes("?")) state.question = { kind: "model" };
         const late = state.avoid.length > knownAvoid ? await dropUnsafe(await cartNow()) : []; // an allergy that only the model caught
         if (late.length) speak(` ${tookOut(late)}`);
+        if (!mustAsk && text.includes("?") && !state.options.length && !state.replaceWith && state.question?.kind !== "raise") await showCardsFor(text);
         if (/\border(?:ed| (?:is|has been|was))? (?:placed|confirmed)\b/i.test(text)) speak(say(" To be clear, nothing is ordered until you say yes.", " Jab tak aap haan nahi bolte, kuch order nahi hoga."));
+      }
+
+      /** "Would you like dosa or idli?" has to be something the user can tap. Each dish the model named is looked up, so a card never shows more than the menus do. */
+      async function showCardsFor(text: string) {
+        const now = await cartNow();
+        if (tools.cartChanged && now.items.length) return; // a preview comes next
+        const said = text.toLowerCase(), inCart = now.items.map((i) => baseName(i.name));
+        const names = DISH_NAMES.filter((n) => said.includes(n.toLowerCase()) && !inCart.includes(n)).slice(0, 3);
+        const than = now.items.length === 1 ? now.items[0]! : null;
+        const cards = await Promise.all(names.map(async (query) => {
+          const r = await tools.call<Search>("search_restaurants", { query, max_price: state.budget ?? undefined, max_eta_minutes: state.maxEta ?? undefined });
+          return r.ok ? rank(r.data.restaurants, query, user.budget, u.quantity ?? u.people ?? 1).find((o) => baseName(o.name) === query && (!than || improves(u.compare, o, than))) : undefined;
+        }));
+        state.options = cards.filter((o) => o !== undefined).map((o) => ({ ...o, replaces: Boolean(now.restaurant && now.restaurant.id !== o.restaurant_id) }));
+        if (state.options.length) emit({ type: "options", options: state.options });
       }
 
       async function useRules() {

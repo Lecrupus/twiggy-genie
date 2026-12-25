@@ -5,7 +5,7 @@ import type { DishCard } from "../domain/catalog";
 import type { OrderView } from "../domain/orders";
 import type { User } from "../domain/types";
 import type { ToolSession } from "./session";
-import { toOption } from "./turn";
+import { improves, toOption } from "./turn";
 import type { FoundRestaurant, GenieEvent, GenieState, Option } from "./types";
 import type { Understood } from "./understand";
 import { DISH_NAMES } from "./vocabulary";
@@ -52,10 +52,10 @@ export const TIME_LIMIT = { stepMs: 12_000, totalMs: 25_000 };
 
 interface Input {
   model: LanguageModel; history: ModelMessage[]; u: Understood; mustAsk: boolean; user: User; state: GenieState; cart: CartView; usual: string | null;
-  tools: ToolSession; emit: (e: GenieEvent) => void; signal?: AbortSignal; retries: number;
+  tools: ToolSession; emit: (e: GenieEvent) => void; signal?: AbortSignal;
 }
 
-export async function runLlm({ model, history, u, mustAsk, user, state, cart, usual, tools, emit, signal, retries }: Input) {
+export async function runLlm({ model, history, u, mustAsk, user, state, cart, usual, tools, emit, signal }: Input) {
   // In "ask" mode and for unrequested cancellations the model has no tool to misuse, rather than a rule against it.
   const allowed = mustAsk ? [] : u.action === "cancel" ? [...MODEL_TOOLS, "cancel_order"] : MODEL_TOOLS;
   const toolset: ToolSet = {}, found = new Map<string, Option>();
@@ -76,7 +76,10 @@ export async function runLlm({ model, history, u, mustAsk, user, state, cart, us
   if (allowed.length) toolset.show_options = dynamicTool({
     ...SHOW_OPTIONS, execute: async (args) => {
       const { dish_ids, instead_of } = args as { dish_ids: string[]; instead_of?: string };
-      const options = dish_ids.flatMap((id) => found.get(id.toUpperCase()) ?? []).slice(0, 3);
+      const known = dish_ids.flatMap((id) => found.get(id.toUpperCase()) ?? []);
+      const than = cart.items.find((i) => i.dish_id === instead_of) ?? (cart.items.length === 1 ? cart.items[0] : undefined);
+      const options = known.filter((o) => !than || improves(u.compare, o, than)).slice(0, 3);
+      if (known.length && !options.length) return `None of these is ${u.compare} than ${than!.name} (${rupees(than!.price)}, spice ${than!.spice_level}). Search again with that limit.`;
       if (!options.length) return "None of these ids came from a search in this turn, or the dishes aren't allowed. Search first.";
       const placeNow = (tools.cart ?? cart).restaurant?.id;
       state.options = options.map((o) => ({ ...o, replaces: Boolean(placeNow && placeNow !== o.restaurant_id), instead: instead_of }));
@@ -95,7 +98,7 @@ export async function runLlm({ model, history, u, mustAsk, user, state, cart, us
   }
 
   const result = streamText({
-    model, tools: toolset, stopWhen: isStepCount(MAX_STEPS), temperature: 0.2, maxRetries: retries, abortSignal: signal, timeout: TIME_LIMIT,
+    model, tools: toolset, stopWhen: isStepCount(MAX_STEPS), temperature: 0.2, maxRetries: 1, abortSignal: signal, timeout: TIME_LIMIT,
     reasoning: "low", // the rules that need care are in code, and a chat has to answer in a second or two
     instructions: systemPrompt({ user, state, cart, usual, mustAsk }), messages: history,
   });
@@ -125,7 +128,7 @@ ${mustAsk
     ? "This request is too vague to act on. Ask exactly one short question that would let you choose a dish. Offer three or four dishes from the list that suit the diet. Do nothing else."
     : `How to work:
 - Work out which dish on the list fits what they describe, search for it by name, and leave cuisine out. If they want something else, say it isn't available and offer the two or three closest.
-- Act when you know what they want: search, choose the best match, add it to the cart. Don't ask for permission to add. The app shows a preview and asks for the final yes by itself, so never ask "shall I order?" and never say an order is placed.
+- Act as soon as something on the list fits, even loosely: "something not spicy for the kids" is enough. Search, choose the best match yourself, add it to the cart. Don't ask which one, and don't ask for permission to add. The app shows a preview and asks for the final yes by itself, so never ask "shall I order?" and never say an order is placed.
 - Call several tools at once when one doesn't need the other's answer, for example two searches, or adding two dishes.
 - "For two" means quantity 2. For changes to the cart use update_cart (0 removes). To swap: get_menu of the same restaurant, add the new dish, then set the old one to 0.
 - If a search returns nothing, read its note, tell the user the real reason, search again more loosely, and offer up to three alternatives without adding them. Never add something that breaks a limit they stated.

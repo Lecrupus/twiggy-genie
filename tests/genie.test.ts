@@ -321,6 +321,20 @@ describe("safety", () => {
   });
 });
 
+describe("asking for something cheaper", () => {
+  it("never answers with something dearer, and never adds to the cart instead", async () => {
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" });
+    const before = (await say("kadai paneer")).preview!.total;
+    const r = await say("ouch, pricey. what else is like that but costs less?");
+    if (r.preview) expect(r.preview.total).toBeLessThanOrEqual(before);
+    for (const o of r.options ?? []) expect(o.price).toBeLessThan(before);
+  });
+  it("orders two plates of something mild", async () => {
+    const r = await (await chat({ diet: "veg", city: "Pune" })).say("kids are hungry, two plates of something not spicy at all, veg");
+    expect(r.preview!.items).toMatchObject([{ quantity: 2 }]); expect(r.preview!.items[0]!.spice_level).toBeLessThanOrEqual(2);
+  });
+});
+
 describe("with a language model", () => {
   const usage = { inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 5, text: 5, reasoning: undefined } };
   const reply = (...chunks: any[]) => ({ stream: simulateReadableStream({ chunks: [...chunks, { type: "finish", finishReason: { unified: chunks[0].type === "tool-call" ? "tool-calls" : "stop", raw: undefined }, usage }] }) });
@@ -416,6 +430,22 @@ describe("with a language model", () => {
     const r = await say("my grandmother fancies dosa, show her a couple");
     expect(r.options!.length).toBeGreaterThan(0); for (const o of r.options!) expect(o.price).toBe(dishes.find((d) => d.id === o.dish_id)!.price);
     expect((await say("the first one")).preview!.items[0]!.dish_id).toBe(r.options![0]!.dish_id);
+  });
+
+  it("turns dishes the model only named into cards", async () => {
+    const mock = scripted([textOf("Would she prefer Idli Sambar, Masala Dosa or a Margherita Pizza?")]);
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [mock] });
+    const r = await say("my grandmother is hungry and hates chilli, order for two");
+    expect(r.options!.map((o) => o.name.replace(/ \(.*/, "")).sort()).toEqual(["Idli Sambar", "Masala Dosa"]);
+    expect((await say("the first one")).preview!.items[0]!).toMatchObject({ dish_id: r.options![0]!.dish_id, quantity: 2 });
+  });
+
+  it("doesn't show a dearer dish as the cheaper one", async () => {
+    const dear = dishes.find((d) => d.name.startsWith("Kadai Paneer") && d.price > 300 && restaurants.find((r) => r.id === d.restaurant_id)!.is_open && restaurants.find((r) => r.id === d.restaurant_id)!.city === "Bengaluru")!;
+    const mock = scripted([callOf("search_restaurants", { query: "kadai paneer", limit: 20 }), callOf("show_options", { dish_ids: [dear.id] }), textOf("Nothing cheaper, sorry.")]);
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [mock] });
+    await say("kadai paneer");
+    expect((await say("ouch, my grandmother says that costs too much, cheaper please")).options).toBeUndefined();
   });
 
   it("carries out the yes to replacing the cart itself", async () => {

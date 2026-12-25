@@ -4,7 +4,7 @@ import { dishAllergens, isTracked, label } from "../domain/guardrails";
 import { rupees } from "../domain/money";
 import type { Option } from "./types";
 import { isDish } from "./vocabulary";
-import { baseName, distinct, listItems, listOptions, menuOf, offerOptions, rank, surplus, type Say, type Search, type Turn } from "./turn";
+import { baseName, distinct, improves, listItems, listOptions, menuOf, offerOptions, rank, surplus, type Say, type Search, type Turn } from "./turn";
 
 /** Changes to an order that is already in the cart, and questions about it. */
 
@@ -84,7 +84,7 @@ export async function swap(turn: Turn, say: Say): Promise<string> {
   const fits = (d: DishCard) => d.id !== line.dish_id && !cart.items.some((i) => i.dish_id === d.id) && d.price * quantity <= room && (state.maxEta === null || d.eta_minutes <= state.maxEta)
     && (wanted ? isKindOf(d.name, wanted) || (want.or ?? []).some((q) => isKindOf(d.name, q)) : sameDish || baseName(d.name) !== baseName(line.name))
     && (!u.size || wanted !== undefined || (d.name.endsWith(`(${u.size})`) && baseName(d.name) === baseName(line.name)))
-    && (u.compare !== "milder" || d.spice_level < line.spice_level) && (u.compare !== "hotter" || d.spice_level > line.spice_level) && (u.compare !== "cheaper" || d.price < line.price)
+    && improves(u.compare, d, line)
     && (u.spice !== "mild" || d.spice_level <= 1) && (u.spice !== "hot" || d.spice_level >= 3);
   const menu = await menuOf(turn, cart.restaurant!.id);
   const [next] = menu.filter(fits).sort((a, b) => (wanted ? surplus(a.name, wanted, u.size, want?.veg) - surplus(b.name, wanted, u.size, want?.veg) : 0) || kinship(line, b) - kinship(line, a));

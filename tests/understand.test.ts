@@ -106,7 +106,7 @@ describe("less usual ways to say an edit", () => {
     ["that sounds too fiery for me", { compare: "milder" }], ["that's more than I wanted to spend, got anything lighter on the wallet?", { compare: "cheaper" }],
     ["how hot is it on a scale?", { asks: "label" }], ["We're four friends watching the match, pani puri for everyone", { people: 4 }],
     ["we'll need three of the vadas", { action: "quantity", target: "vada", quantity: 3 }], ["bhai log aa gaye, teen plate chahiye", { action: "quantity", quantity: 3 }],
-    ["two plates of something not spicy at all, veg", { quantity: 2, spice: "mild" }], ["ouch, pricey. what else is like that but costs less?", { compare: "cheaper" }],
+    ["two plates of something not spicy at all, veg", { action: "order", quantity: 2, spice: "mild" }], ["ouch, pricey. what else is like that but costs less?", { action: "order", compare: "cheaper" }],
     ["my stomach can't take that much chilli these days", { spice: "mild", wants: [] }],
     ["I'll have the same as last time", { action: "usual" }], ["we already have two dosas, add a vada", { action: "add" }],
   ])("%s", (text, expected) => expect(understand(text)).toMatchObject(expected));

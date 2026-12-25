@@ -297,9 +297,9 @@ export function understand(message: string): Understood {
   else if (remove) action = "remove";
   else if (has(/\b(show|view|see|what'?s in|check)\b.*\bcart\b|^ (my )?cart $/)) action = "view_cart";
   else if ((has(/\b(?:my|the) usual\b(?! (?:portion|size|amount|quantity|time|place))|^\s*usual\b/) && !(wants.length && quantity !== null)) || has(/\b(same as (last|before)|last order|reorder|order again|repeat|wahi|phir se)\b/)) action = "usual"; // the last order again
-  else if (quantity !== null && !wants.length) action = "quantity";
+  else if (quantity !== null && !wants.length && !has(/\b(?:something|anything)\b/)) action = "quantity";
   else if (has(/\b(add|also|along with|plus|as well|aur bhi|saath mein|saath me)\b/)) action = "add";
-  else if (!craving && !superlative && has(/\b(menu|what (?:else )?(?:do|does) (?:you|they|this place) (?:have|sell|serve|offer)|what else (?:is|do|can)|what (?:can|could) (?:i|we) (?:get|order|eat|have)|what'?s (?:available|there))\b/) && isUnlimited()) action = "browse";
+  else if (!craving && !superlative && !compare && has(/\b(menu|what (?:else )?(?:do|does) (?:you|they|this place) (?:have|sell|serve|offer)|what else (?:is|do|can)|what (?:can|could) (?:i|we) (?:get|order|eat|have)|what'?s (?:available|there))\b/) && isUnlimited()) action = "browse";
   else if (!craving && has(/\b((?:some|any)thing (?:else|different)|other (?:options?|choices?|dish(?:es)?|ideas?)|(?:any|more|show(?: me)?(?: some)?(?: more)?|different|another) (?:options?|alternatives?|choices?|dish(?:es)?)|none of (?:these|those|them)|not (?:this|that|these)|kuch aur|aur dikhao|(?:don'?t|do not|didn'?t) (?:like|want) (?:it|this|that|these|any))\b/)) action = "other";
   else if (has(/^\s*(hi+|hello|hey|namaste|yo|good (morning|evening|afternoon))\b/) && !craving && isUnlimited()) action = "greet";
   else if (has(/^\s*(thanks|thank you|thx|shukriya|dhanyavaa?d)\b/) && !craving) action = "thanks";

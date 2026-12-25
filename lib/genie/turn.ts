@@ -29,6 +29,10 @@ export const toOption = (r: Pick<FoundRestaurant, "id" | "name">, d: DishCard, q
   dish_id: d.id, name: d.name, price: d.price, eta_minutes: d.eta_minutes, spice_level: d.spice_level, veg_type: d.veg_type, allergens: d.allergens, restaurant_id: r.id, restaurant: r.name, quantity,
 });
 
+/** Is a dish really cheaper, milder or hotter than the one it would replace? */
+export const improves = (compare: Understood["compare"], d: Pick<DishCard, "price" | "spice_level">, than: Pick<DishCard, "price" | "spice_level">) =>
+  compare === "cheaper" ? d.price < than.price : compare === "milder" ? d.spice_level < than.spice_level : compare === "hotter" ? d.spice_level > than.spice_level : true;
+
 /** Highest rated first unless asked otherwise, but the dish that was named beats a longer name, and the usual budget beats going over it. */
 export function rank(restaurants: FoundRestaurant[], query: string, budget: number | null, quantity: number, sort: SortBy | null = null, size: Understood["size"] = null, veg = false): Option[] {
   const cost = (d: DishCard) => (budget !== null && d.price * quantity > budget ? 1 : 0);
