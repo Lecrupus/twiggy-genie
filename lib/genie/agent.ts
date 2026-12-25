@@ -1,22 +1,25 @@
-import type { LanguageModel, ModelMessage } from "ai";
+import type { ModelMessage } from "ai";
 import type { Db } from "../db";
 import { readCart, type CartView } from "../domain/cart";
 import { checkEater, stricterDiet } from "../domain/guardrails";
 import { orderHistory } from "../domain/orders";
 import { isKindOf } from "../domain/catalog";
 import type { Dish, User } from "../domain/types";
-import { configuredModel, runLlm } from "./llm";
+import { configuredModels, runLlm, type Model } from "./llm";
 import { runRules } from "./rules";
 import { ToolSession } from "./session";
 import { newState, type EngineName, type GenieEvent, type GenieState, type Preview } from "./types";
-import { isTooVague, setsLimits, understand, type Understood } from "./understand";
+import { isPlain, isTooVague, setsLimits, understand, type Understood } from "./understand";
 import { rupees } from "../domain/money";
 
 interface TurnInput {
   db: Db; user: User; token: string; message: string; mcpUrl: string; emit: (e: GenieEvent) => void;
   /** The preview card the user pressed "Place order" on. It has to match the preview that is waiting. */
   confirmationId?: string;
-  engine?: EngineName; model?: { model: LanguageModel; id: string }; fetcher?: typeof fetch; signal?: AbortSignal;
+  engine?: EngineName; models?: Model[];
+  /** Asked right before a model call, so messages the rules answer cost nothing from the daily allowance. */
+  mayUseModel?: () => Promise<boolean>;
+  fetcher?: typeof fetch; signal?: AbortSignal;
 }
 
 /**
@@ -39,7 +42,7 @@ export async function runTurn(input: TurnInput) {
   const say = (english: string, hinglish: string) => (state.hinglish ? hinglish : english);
 
   const tools = await ToolSession.open(input.mcpUrl, token, state, emit, input.fetcher);
-  let engine: EngineName = "rules", modelId: string | null = null, inputTokens = 0, outputTokens = 0;
+  let engine: EngineName = "rules", fellBack = false, modelId: string | null = null, inputTokens = 0, outputTokens = 0;
 
   /** Shows what would be ordered and asks. The only way state.pending gets set. */
   const askToConfirm = async (preview: Preview | null) => {
@@ -101,7 +104,8 @@ export async function runTurn(input: TurnInput) {
       if (u.maxEta !== null) state.maxEta = u.maxEta;
       const removed = await dropUnsafe(before);
       const cart = removed.length ? await cartNow() : before;
-      if (removed.length) speak(say(`I took this out of your cart: ${removed.map((r) => r.why).join(" ")} `, `Yeh cart se hata diya: ${removed.map((r) => r.name).join(", ")}. Aapne jo bataya uske hisaab se yeh theek nahi tha. `));
+      const tookOut = (r: { name: string; why: string }[]) => say(`I took this out of your cart: ${r.map((x) => x.why).join(" ")} `, `Yeh cart se hata diya: ${r.map((x) => x.name).join(", ")}. Aapne jo bataya uske hisaab se yeh theek nahi tha. `);
+      if (removed.length) speak(tookOut(removed));
 
       if (removed.length && ["order", "add"].includes(u.action) && isTooVague(u)) {
         if (cart.items.length) return askToConfirm(null);
@@ -113,32 +117,63 @@ export async function runTurn(input: TurnInput) {
       const refines = state.topic !== null && (setsLimits(u) || u.compare !== null); // "under 200 then", after a biryani was too dear
       const mustAsk = editsNothing || (u.action === "order" && isTooVague(u) && !cart.items.length && !answersOffer && !refines && !state.asked && !u.delegates && !u.takes && u.maxEta === null && !u.cannot.length && !u.elsewhere && !u.avoid.length);
 
-      const llm = input.engine === "rules" ? null : input.model ?? configuredModel();
-      if (input.engine === "llm" && !llm) throw new Error("No LLM is configured: set LLM_API_KEY.");
+      const models = input.engine === "rules" ? [] : input.models ?? configuredModels();
+      if (input.engine === "llm" && !models.length) throw new Error("No LLM is configured: set LLM_API_KEY.");
       const offered = state.options, replace = state.replaceWith;
       const question = state.question;
       state.options = []; state.replaceWith = null; state.question = null; // offers are good for one reply; the engine may set new ones
       const wasAsked = state.asked;
+      const knownAvoid = state.avoid.length;
+      // The rules take the answers to Genie's own offers, and messages made of plain words. They are exact there, and instant.
+      const answersGenie = (offered.length > 0 && !u.wants.length && (u.pick !== null || u.takes || u.bare || u.consent === "yes")) || (u.consent === "yes" && (replace !== null || (question !== null && question.kind !== "model")));
+      const byRules = answersGenie || (input.engine !== "llm" && ((isPlain(message) && question?.kind !== "model") || question?.kind === "which"));
       // Choosing a dish that was offered as "a little more than you asked for" is a decision to spend that much.
       const chosen = offered[(u.pick ?? 0) - 1];
       if (chosen && state.budget !== null) state.budget = Math.max(state.budget, chosen.price * (u.quantity ?? u.people ?? chosen.quantity));
       if (u.elsewhere) speak(say(`I can only deliver to the address in your profile (${user.address}). `, `Main sirf aapke profile wale address par bhej sakta hoon (${user.address}). `));
-      if (llm) {
-        try {
-          const usual = (await orderHistory(db, user, 1)).usual[0];
-          const out = await runLlm({
-            model: llm.model, history: await loadHistory(db, user.id, message), u, mustAsk, user, state, cart, tools, emit, signal: input.signal,
-            usual: usual ? `${usual.quantity} x ${usual.name} (${usual.dish_id}) from ${usual.restaurant_name}` : null,
-          });
-          engine = "llm"; modelId = llm.id; inputTokens = out.inputTokens; outputTokens = out.outputTokens;
-          state.asked = mustAsk;
-          if (/\border(?:ed| (?:is|has been|was))? (?:placed|confirmed)\b/i.test(out.text)) speak(say(" To be clear, nothing is ordered until you say yes.", " Jab tak aap haan nahi bolte, kuch order nahi hoga."));
-        } catch (error) {
-          if (input.engine === "llm" || input.signal?.aborted) throw error;
-          console.error("LLM failed, falling back to rules:", error instanceof Error ? error.message : error);
-          if (!tools.cartChanged) await useRules();
+      const useModel = models.length > 0 && !byRules && (!input.mayUseModel || (await input.mayUseModel()));
+      if (!useModel) await useRules();
+      else if (!(await askModels())) {
+        if (input.engine === "llm") throw new Error("The model didn't answer.");
+        fellBack = true;
+        if (tools.cartChanged) speak(say("I was cut off while changing your cart, so please check it.", "Cart badalte waqt ruk gaya tha, toh ek baar dekh lijiye."));
+        else await useRules();
+      }
+
+      /** Tries each model in turn. Once one has changed the cart, no other may start over. */
+      async function askModels(): Promise<boolean> {
+        const [usual] = (await orderHistory(db, user, 1)).usual;
+        const history = await loadHistory(db, user.id, message);
+        for (const { model, id } of models) {
+          try {
+            const out = await runLlm({
+              model, history, u, mustAsk, user, state, cart, tools, emit, signal: input.signal, retries: models.length > 1 ? 0 : 1,
+              usual: usual ? `${usual.quantity} x ${usual.name} (${usual.dish_id}) from ${usual.restaurant_name}` : null,
+            });
+            engine = "llm"; modelId = id; inputTokens = out.inputTokens; outputTokens = out.outputTokens;
+            await settle(out.text);
+            return true;
+          } catch (error) {
+            if (input.signal?.aborted) throw error;
+            console.error(`${id} failed:`, error instanceof Error ? error.message : error);
+            if (tools.cartChanged) return false;
+            Object.assign(state, { options: [], replaceWith: null, question: null });
+          }
         }
-      } else await useRules();
+        return false;
+      }
+
+      /** What the model left open, so the next message can answer it. */
+      async function settle(text: string) {
+        state.asked = mustAsk;
+        if (tools.cartChanged) Object.assign(state, { replaceWith: null, question: null }); // it found another way
+        else if (!text.trim() && !state.options.length) await useRules();
+        else if (state.replaceWith && !text.includes("?")) speak(say(" Shall I replace your cart with it?", " Cart badal doon?"));
+        else if (!state.question && text.includes("?")) state.question = { kind: "model" };
+        const late = state.avoid.length > knownAvoid ? await dropUnsafe(await cartNow()) : []; // an allergy that only the model caught
+        if (late.length) speak(` ${tookOut(late)}`);
+        if (/\border(?:ed| (?:is|has been|was))? (?:placed|confirmed)\b/i.test(text)) speak(say(" To be clear, nothing is ordered until you say yes.", " Jab tak aap haan nahi bolte, kuch order nahi hoga."));
+      }
 
       async function useRules() {
         Object.assign(state, { options: offered, replaceWith: replace, question, asked: wasAsked });
@@ -182,7 +217,7 @@ export async function runTurn(input: TurnInput) {
     await tools.close();
   }
 
-  const done: GenieEvent = { type: "done", engine, model: modelId, tool_calls: tools.calls, ms: Math.round(performance.now() - started), input_tokens: inputTokens, output_tokens: outputTokens };
+  const done: GenieEvent = { type: "done", engine, model: modelId, fell_back: fellBack, tool_calls: tools.calls, ms: Math.round(performance.now() - started), input_tokens: inputTokens, output_tokens: outputTokens };
   await save(db, user.id, message, events, done, state); // before "done", so a client that reacts to it sees the saved turn
   emit(done);
 }

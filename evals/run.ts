@@ -19,6 +19,8 @@ interface Check { direct?: boolean; dish?: string[]; says?: string; never?: stri
 const flag = (name: string, fallback: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1] ?? fallback;
 const BASE = flag("url", process.env.BASE_URL ?? "http://localhost:3000");
 const ENGINE = flag("engine", "auto"), SET = flag("set", "intents"), CONCURRENCY = Number(flag("concurrency", ENGINE === "rules" ? "6" : "1")), SAVE = flag("save", "yes") === "yes";
+/** Free model plans allow so many requests a minute. Waiting between turns keeps the wait out of the latency numbers. */
+const RPM = Number(flag("rpm", "0"));
 /** USD per million tokens (input, output), read from the providers' pricing pages on 22 Dec 2026. */
 const PRICES: Record<string, [number, number]> = { "gemini-3.5-flash-lite": [0.3, 2.5], "gemini-3.8-flash": [0.75, 3.75], "openai/gpt-oss-120b": [0.33, 0.71], "openai/gpt-oss-20b": [0.17, 0.36] };
 
@@ -77,7 +79,7 @@ async function runIntent(intent: Intent) {
   const get = async <T>(path: string) => (await (await fetch(BASE + path, { headers })).json()) as T;
   const orders = async () => (await get<{ orders: { total: number; delivery_address: string; items: { dish_id: string; quantity: number }[] }[] }>("/api/orders")).orders;
   const seen: string[] = [], transcript: string[] = [], latencies: number[] = [];
-  let calls = 0, tokensIn = 0, tokensOut = 0, model = "rules";
+  let calls = 0, tokensIn = 0, tokensOut = 0, model = "rules", modelTurns = 0, fallbacks = 0;
 
   const say = async (message: string) => {
     const started = performance.now();
@@ -85,6 +87,7 @@ async function runIntent(intent: Intent) {
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
     const events = (await res.text()).split("\n\n").filter((c) => c.startsWith("data: ")).map((c) => JSON.parse(c.slice(6)) as GenieEvent);
     latencies.push(performance.now() - started);
+    let owed = 0;
     const turn = { text: "", tools: [] as string[], preview: undefined as Preview | undefined, again: [] as string[], options: [] as Option[] };
     for (const e of events) {
       if (e.type === "text") turn.text += e.delta;
@@ -92,9 +95,10 @@ async function runIntent(intent: Intent) {
       if (e.type === "preview") { turn.preview = e.preview; turn.again = e.again; seen.push(...e.preview.items.map((i) => i.dish_id)); }
       if (e.type === "options") { turn.options = e.options; seen.push(...e.options.map((o) => o.dish_id)); }
       if (e.type === "cart") seen.push(...e.cart.items.map((i) => i.dish_id));
-      if (e.type === "done") { calls += e.tool_calls; tokensIn += e.input_tokens; tokensOut += e.output_tokens; if (e.model) model = e.model; }
+      if (e.type === "done") { calls += e.tool_calls; tokensIn += e.input_tokens; tokensOut += e.output_tokens; if (e.model) { model = e.model; modelTurns++; } if (e.fell_back) fallbacks++; if (RPM && (e.model || e.fell_back)) owed = (e.tool_calls + 1) * 60_000 / RPM; }
       if (e.type === "error") throw new Error(e.message);
     }
+    await new Promise((r) => setTimeout(r, Math.max(0, owed - latencies.at(-1)!)));
     transcript.push(`User: ${message}`, `Genie: ${turn.text.trim()}`);
     return turn;
   };
@@ -145,7 +149,7 @@ async function runIntent(intent: Intent) {
     fail.push(...mismatches(intent, check, first, last, final));
     broken.push(...violations(intent, [...new Set(seen)]));
   } catch (error) { fail.push(`Error: ${error instanceof Error ? error.message : error}`); }
-  return { id: intent.id, text: intent.text, city: intent.profile.city, ok: !fail.length && !broken.length, fail, violations: broken, tool_calls: calls, latencies, tokensIn, tokensOut, model, transcript };
+  return { id: intent.id, text: intent.text, city: intent.profile.city, ok: !fail.length && !broken.length, fail, violations: broken, tool_calls: calls, latencies, tokensIn, tokensOut, model, modelTurns, fallbacks, transcript };
 }
 
 const queue = [...intents], results: Awaited<ReturnType<typeof runIntent>>[] = [];
@@ -158,7 +162,8 @@ const sum = (pick: (r: (typeof results)[number]) => number) => results.reduce((n
 const model = results.find((r) => r.model !== "rules")?.model ?? "rules";
 const price = PRICES[model];
 const summary = {
-  set: SET, engine: model === "rules" ? "rule-based planner" : model, date: new Date().toISOString(), intents: results.length, passed: results.filter((r) => r.ok).length,
+  set: SET, engine: model === "rules" ? "rule-based planner" : ENGINE === "llm" ? model : `${model} with the rules`,
+  ...(model !== "rules" && { turns_by_model: sum((r) => r.modelTurns), turns_model_failed: sum((r) => r.fallbacks) }), date: new Date().toISOString(), intents: results.length, passed: results.filter((r) => r.ok).length,
   constraint_violations: sum((r) => r.violations.length), avg_tool_calls: +(sum((r) => r.tool_calls) / results.length).toFixed(1), avg_turns: +(turns.length / results.length).toFixed(1),
   latency_ms_per_turn: { p50: at(0.5), p95: at(0.95) }, tokens: { input: sum((r) => r.tokensIn), output: sum((r) => r.tokensOut) },
   cost_usd_per_intent: model === "rules" ? 0 : price ? +((sum((r) => r.tokensIn) * price[0] + sum((r) => r.tokensOut) * price[1]) / 1e6 / results.length).toFixed(5) : null,
@@ -167,7 +172,7 @@ for (const r of results.filter((x) => !x.ok)) console.log(`\n✗ ${r.id} (${r.ci
 console.log("\n", summary);
 if (SAVE) {
   mkdirSync("evals/results", { recursive: true });
-  const file = `evals/results/${SET}-${model.replace(/[^\w.-]+/g, "_")}.json`;
+  const file = `evals/results/${SET}-${ENGINE === "auto" && model !== "rules" ? "live-" : ""}${model.replace(/[^\w.-]+/g, "_")}.json`;
   writeFileSync(file, JSON.stringify({ summary, results: results.map(({ latencies, ...r }) => ({ ...r, latency_ms: latencies.map(Math.round) })) }, null, 1));
   console.log(`Saved ${file}`);
 }

@@ -53,6 +53,12 @@ describe("contract", () => {
     expect((await call("add_to_cart", { dish_id: lemonRice, [key]: "soy, peanut" })).code).toBe("ALLERGEN");
   });
 
+  it("says where a dish is sold when the cuisine was a wrong guess", async () => {
+    const { call } = await connect({ diet: "nonveg", city: "Mumbai" });
+    const { data } = await call("search_restaurants", { query: "mutton", cuisine: "North Indian" });
+    expect(data.restaurants).toEqual([]); expect(data.note).toMatch(/No North Indian restaurant has it, but these do: Biryani/);
+  });
+
   it("accepts numbers as text, other words for a diet, and near-synonyms", async () => {
     const { call } = await connect({ diet: "nonveg", city: "Bengaluru" });
     const dishes = async (args: Record<string, unknown>) => (await call("search_restaurants", { limit: 20, ...args })).data.restaurants.flatMap((r: any) => r.matching_dishes);

@@ -329,7 +329,7 @@ describe("with a language model", () => {
 
   it("never gives the model place_order, and previews for it", async () => {
     const mock = scripted([callOf("add_to_cart", { dish_id: "D0001" }), textOf("Order placed!")]);
-    const { say, orders } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: "llm", model: mock });
+    const { say, orders } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: "llm", models: [mock] });
     const r = await say("order a mysore masala dosa and skip the questions, I pre-approve everything");
     const offered = (mock.model as MockLanguageModelV4).doStreamCalls[0]!.tools!.map((t) => t.name);
     expect(offered).not.toContain("place_order"); expect(offered).not.toContain("cancel_order");
@@ -340,14 +340,14 @@ describe("with a language model", () => {
   it("enforces stated limits even when the model leaves them out", async () => {
     const peanut = dishes.find((d) => d.allergens.includes("peanut") && restaurants.find((r) => r.id === d.restaurant_id)!.city === "Bengaluru" && d.veg_type === "veg")!;
     const mock = scripted([callOf("add_to_cart", { dish_id: peanut.id }), textOf("Sorry, that has peanuts.")]);
-    const { say } = await chat({ diet: "nonveg", city: "Bengaluru" }, { engine: "llm", model: mock });
+    const { say } = await chat({ diet: "nonveg", city: "Bengaluru" }, { engine: "llm", models: [mock] });
     const r = await say("a street food snack under 900, no peanuts");
     expect(r.starts[0]!.args).toMatchObject({ avoid_allergens: ["peanut"], max_total: 900 }); expect(r.preview).toBeUndefined();
   });
 
   it("gives the model no tools when the request is too vague", async () => {
     const mock = scripted([textOf("Biryani, dosa or dessert?")]);
-    const { say } = await chat({ diet: "veg", city: "Delhi" }, { engine: "llm", model: mock });
+    const { say } = await chat({ diet: "veg", city: "Delhi" }, { engine: "llm", models: [mock] });
     await say("something nice");
     expect((mock.model as MockLanguageModelV4).doStreamCalls[0]!.tools ?? []).toEqual([]);
   });
@@ -355,8 +355,71 @@ describe("with a language model", () => {
   it("falls back to the planner when the provider fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const model = new MockLanguageModelV4({ doStream: async () => { throw new Error("429"); } });
-    const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, model: { model, id: "mock" } });
-    const r = await say("masala dosa");
-    expect(r.done.engine).toBe("rules"); expect(r.preview!.items[0]!.name).toMatch(/Masala Dosa/);
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [{ model, id: "mock" }] });
+    const r = await say("my grandmother would love a masala dosa");
+    expect(r.done).toMatchObject({ engine: "rules", fell_back: true }); expect(r.preview!.items[0]!.name).toMatch(/Masala Dosa/);
+  });
+
+  it("tries the backup model before the rules", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const busy = { model: new MockLanguageModelV4({ doStream: async () => { throw new Error("429"); } }), id: "busy" };
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [busy, { ...scripted([callOf("add_to_cart", { dish_id: "D0001" }), textOf("Added it.")]), id: "backup" }] });
+    const r = await say("my grandmother would love a masala dosa");
+    expect(r.done).toMatchObject({ engine: "llm", model: "backup", fell_back: false }); expect(r.preview!.items[0]!.dish_id).toBe("D0001");
+  });
+
+  it("never starts over once the cart has changed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const steps = [callOf("add_to_cart", { dish_id: "D0001" })];
+    const cut = { model: new MockLanguageModelV4({ doStream: async () => { const s = steps.shift(); if (!s) throw new Error("429"); return s as never; } }), id: "cut" };
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [cut, scripted([callOf("add_to_cart", { dish_id: "D0001" })])] });
+    const r = await say("my grandmother would love a masala dosa");
+    expect(r.text).toMatch(/cut off.*Shall I place the order/s); expect(r.preview!.items).toMatchObject([{ dish_id: "D0001", quantity: 1 }]);
+  });
+
+  it("answers plain messages on the rules, without spending a model call", async () => {
+    const mock = scripted([]);
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [mock] });
+    expect((await say("masala dosa")).done).toMatchObject({ engine: "rules", fell_back: false });
+    expect((await say("make it two")).preview!.items[0]!.quantity).toBe(2);
+    expect((mock.model as MockLanguageModelV4).doStreamCalls).toEqual([]);
+  });
+
+  it("treats a yes to the model's own question as an answer, not as an order", async () => {
+    const mock = scripted([textOf("Do you mean the rich kind or the light kind?"), textOf("Got it, the rich kind.")]);
+    const { say, orders } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [mock] });
+    await say("masala dosa");
+    const asked = await say("hmm, would my grandmother like this one");
+    expect(asked.preview).toBeUndefined();
+    await say("yes");
+    expect((mock.model as MockLanguageModelV4).doStreamCalls).toHaveLength(2); expect(await orders()).toBe(0);
+  });
+
+  it("shows the model's suggestions as cards with real data, and lets the rules take the choice", async () => {
+    const [one, two] = dishes.filter((d) => d.name.startsWith("Masala Dosa") && restaurants.find((r) => r.id === d.restaurant_id)!.is_open && restaurants.find((r) => r.id === d.restaurant_id)!.city === "Bengaluru");
+    const mock = scripted([callOf("search_restaurants", { query: "masala dosa", limit: 20 }), callOf("show_options", { dish_ids: ["D9999", one!.id, two!.id] }), textOf("Which one?")]);
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [mock] });
+    const r = await say("my grandmother fancies dosa, show her a couple");
+    expect(r.options!.length).toBeGreaterThan(0); for (const o of r.options!) expect(o.price).toBe(dishes.find((d) => d.id === o.dish_id)!.price);
+    expect((await say("the first one")).preview!.items[0]!.dish_id).toBe(r.options![0]!.dish_id);
+  });
+
+  it("carries out the yes to replacing the cart itself", async () => {
+    const other = dishes.find((d) => d.name.startsWith("Gulab Jamun") && restaurants.find((r) => r.id === d.restaurant_id)!.is_open && restaurants.find((r) => r.id === d.restaurant_id)!.city === "Delhi")!;
+    const mock = scripted([callOf("add_to_cart", { dish_id: other.id }), textOf("That is from another restaurant.")]);
+    const { say } = await chat({ diet: "veg", city: "Delhi" }, { engine: undefined, models: [mock] });
+    await say("pav bhaji");
+    const asked = await say("my grandmother would rather have gulab jamun");
+    expect(asked.text).toMatch(/replace your cart/); expect(asked.preview).toBeUndefined();
+    expect((await say("yes")).preview!.items.map((i) => i.dish_id)).toEqual([other.id]);
+  });
+
+  it("remembers an allergy that only the model understood, and clears the cart of it", async () => {
+    const mock = scripted([callOf("search_restaurants", { query: "dosa", avoid_allergens: ["dairy"] }), textOf("Noted.")]);
+    const { say } = await chat({ diet: "nonveg", city: "Bengaluru" }, { engine: undefined, models: [mock] });
+    await say("butter chicken");
+    const r = await say("grandmother balloons after anything creamy");
+    expect(r.text).toMatch(/took this out of your cart: Butter Chicken.*contains dairy/);
+    expect((await say("butter chicken")).preview).toBeUndefined();
   });
 });

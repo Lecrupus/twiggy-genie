@@ -11,7 +11,8 @@ export interface Option { dish_id: string; name: string; price: number; eta_minu
 export type Question =
   | { kind: "which"; text: string; dish_ids: string[] } // "Which one: the dosa or the vada?" `text` is the edit that is waiting
   | { kind: "raise"; to: number; dish_id: string; quantity: number } // "That's over your limit. Shall I raise it?"
-  | { kind: "cheaper" };
+  | { kind: "cheaper" }
+  | { kind: "model" }; // the model asked something of its own, so a yes is an answer to that and not to an order
 
 /** What the person was last looking for, so "under 200 then" or "something else" still has a subject. */
 export interface Topic { query?: string; cuisine?: string; min_spice?: number; max_spice?: number }
@@ -27,7 +28,7 @@ export type GenieEvent =
   | { type: "order"; order: OrderView }
   | { type: "cart"; cart: CartView }
   | { type: "error"; message: string }
-  | { type: "done"; engine: EngineName; model: string | null; tool_calls: number; ms: number; input_tokens: number; output_tokens: number };
+  | { type: "done"; engine: EngineName; model: string | null; /** The model was meant to answer but couldn't, so the rules did. */ fell_back: boolean; tool_calls: number; ms: number; input_tokens: number; output_tokens: number };
 
 export interface GenieState {
   turn: number;

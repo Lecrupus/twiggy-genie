@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import intents from "@/data/intents.json";
-import { isTooVague, readConsent, splitEdits, understand } from "@/lib/genie/understand";
+import { isPlain, isTooVague, readConsent, splitEdits, understand } from "@/lib/genie/understand";
 import { menuWord } from "@/lib/genie/vocabulary";
 
 describe("limits", () => {
@@ -97,6 +97,29 @@ describe("consent in Hinglish", () => {
   it.each(["do kar do", "haan do kar do", "do mangwa do", "haan do", "do", "ok do", "do plate kar do"])("%s asks for two and is not a yes", (t) => { expect(readConsent(t)).toBeNull(); expect(understand(t).quantity).toBe(2); });
   it.each(["this place looks good", "ok add it", "yes 2", "yes but two", "my order", "looks good"])("%s is not a yes", (t) => expect(readConsent(t)).toBeNull());
   it.each(["two", "3", "double", "do", "teen", "ek aur", "one more"])("never takes a message with an amount as a yes: yes %s", (n) => { for (const t of [`yes ${n}`, `${n} kar do`, `ok ${n} please`, `haan ${n}`]) expect(readConsent(t)).toBeNull(); });
+});
+
+describe("less usual ways to say an edit", () => {
+  it.each([
+    ["bump the fish fry to two", { action: "quantity", target: "fish fry", quantity: 2 }], ["I already have rice at home", { action: "remove", target: "rice" }],
+    ["on second thought I'd rather have manchurian", { action: "swap" }], ["hmm my brother wants the same thing", { action: "more", delta: 1 }],
+    ["that sounds too fiery for me", { compare: "milder" }], ["that's more than I wanted to spend, got anything lighter on the wallet?", { compare: "cheaper" }],
+    ["how hot is it on a scale?", { asks: "label" }], ["We're four friends watching the match, pani puri for everyone", { people: 4 }],
+    ["I'll have the same as last time", { action: "usual" }], ["we already have two dosas, add a vada", { action: "add" }],
+  ])("%s", (text, expected) => expect(understand(text)).toMatchObject(expected));
+});
+
+describe("which engine answers", () => {
+  it.each(["butter chicken", "make it two", "2 masala dosa and a medu vada under 500", "something spicy under ₹300", "remove the dosa", "add one more", "300 ke andar kuch teekha", "do kar do", "jain thali", "add peanut chikki"])("rules: %s", (t) => expect(isPlain(t)).toBe(true));
+  it.each(["not biryani", "my brother wants the same", "I already have rice at home", "chicken biryani for me and a veg one for my wife", "peanuts put me in hospital", "swap it for something less oily"])("model: %s", (t) => expect(isPlain(t)).toBe(false));
+});
+
+describe("an allergy told by what it does", () => {
+  it.each([
+    ["satay please, but peanuts put me in hospital", ["peanut"]], ["Peanuts? They put me in hospital. Satay please", ["peanut"]], ["my doctor told me to stay off wheat, what can I have?", ["gluten"]], ["milk doesn't agree with me", ["dairy"]], ["doodh se problem hai", ["dairy"]],
+    ["soy gives me a rash", ["soy"]], ["nuts make her sick, dosa please", ["peanut", "tree_nut"]], ["my son has trouble with eggs, so butter chicken please", ["egg"]],
+    ["egg biryani, no problem with spice", []], ["my doctor said eat more eggs, egg biryani please", []], ["I had trouble with the last order, get me egg biryani", []], ["egg biryani, not too spicy, that kills me", []], ["peanut chikki", []],
+  ])("%s", (text, avoid) => expect(understand(text).avoid).toEqual(avoid));
 });
 
 describe("a wish next to an allergy", () => {

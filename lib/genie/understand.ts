@@ -95,6 +95,9 @@ const NOT_AN_ALLERGEN = new Set("severe serious bad strong known skin other seas
 const isWish = (part: string) => (/\binstead\b/.test(part) || /^\s*(?:(?:ok|okay|so|then|please|and|but|maybe) )*(?:get|give|order|bring|i want|i'd like|i'll have|can i (?:get|have)|how about|what about|let's have)\b/.test(part))
   && !/allerg|intoleran|\b(no|not|without|avoid|too|also|as well|either|neither|nor|free|can'?t|cannot|don'?t)\b/.test(part);
 
+/** People rarely say "allergic". They say what happens: "peanuts put me in hospital", "milk doesn't agree with me", "my doctor told me to stay off wheat". */
+const HARMS = /\b(hospital|ambulance|er visit|epi-?pens?|anaphyla\w*|reactions?|react(?:s|ed)? (?:badly )?to|rash(?:es)?|hives|swell\w*|itch\w*|vomit\w*|puke|throw up|(?:make|makes|made) (?:me|him|her|us|them|my \w+) (?:sick|ill|unwell|sneeze|itch)|kills? (?:me|him|her)|die if|(?:doesn'?t|don'?t|does not|do not|never) (?:agree with|sit well|go well)|upsets? (?:my|his|her)|bad for (?:me|him|her|my)|(?<!no )(?:trouble|problems?|issues?) with|stay(?:ing)? (?:off|away from)|keep(?:ing)? (?:off|away from)|steer clear of|lay off|cut(?:ting)? out|given up|giving up|not (?:allowed|supposed)|banned|(?:must|should) ?n[o']t|won'?t eat|can'?t digest|se (?:problem|dikkat|pareshani|bimar)|suit nahi)\b/;
+
 /** What the person can't have: dataset labels, plus anything they call an allergy even if no menu labels it. `said` holds their own words. */
 function readAvoid(text: string): { avoid: string[]; said: string[]; mentioned: string[] } {
   const lower = text.toLowerCase().split(/(?<=[.?!;,])/).filter((part, i) => i === 0 || !isWish(part)).join("")
@@ -120,6 +123,8 @@ function readAvoid(text: string): { avoid: string[]; said: string[]; mentioned: 
   });
   const listed = /\badd (.+?) to (?:that|the|my) (?:avoid |allergy )?(?:list|allergies)\b/.exec(lower);
   if (listed) said.push(...listed[1]!.split(/[^\p{L}]+/u).filter(isAllergen));
+  const clauses = lower.split(/[.;!?,]|\bbut\b|\bso\b/).map((c) => ({ harms: HARMS.test(c), allergens: c.split(/[^\p{L}']+/u).filter(isAllergen) }));
+  clauses.forEach((c, i) => { if (c.harms) said.push(...(c.allergens.length ? c.allergens : clauses[i - 1]?.allergens ?? [])); }); // "Peanuts? They put me in hospital"
   if (strict && !said.length) said.push(...tokens.filter((t) => t !== "tree" && isAllergen(t))); // "does it have nuts? I'm allergic"
   // "Allergic to kiwi": no menu labels kiwi, which is exactly why it must not get lost.
   for (const m of lower.matchAll(/\b(?:allergic|allergy|intolerant|sensitive) to (?:the |all |any )?(\p{L}+)|\b(\p{L}+)[\s-](?:allergy|allergies|intolerant|intolerance)\b/gu)) {
@@ -176,7 +181,7 @@ export function understand(message: string): Understood {
     ?? take(/\b(\d{2,5})\s*(?:rupees|rs|rupaye|bucks|\/-)?\s*(?:ke andar|se kam|tak|tops|max|or less|rupees|rs|rupaye|bucks)\b/);
   const each = take(/\b(?:each|per (?:person|head|plate)|a head|apiece)\b/) !== null;
   const people = take(new RegExp(`\\bfor (?:the )?(${NUM})(?: of us| people| persons?| guests)?\\b`)) ?? take(new RegExp(`\\b(${NUM}|do) (?:logon|log)(?: hain| ke liye| ko)?\\b`))
-    ?? take(new RegExp(`\\b(?:we are |we're |there are )?(${NUM}) (?:people|persons?|guests|of us)\\b`)) ?? (/\bfor (?:me|myself) and my \p{L}+/u.test(t) ? ["", "2"] : null);
+    ?? take(new RegExp(`\\b(?:we are |we're |there are )?(${NUM}) (?:people|persons?|guests|of us)\\b`)) ?? take(new RegExp(`\\bwe(?: are|'re) (${NUM}) (?:friends|adults|colleagues|flatmates|roommates|cousins)\\b`)) ?? (/\bfor (?:me|myself) and my \p{L}+/u.test(t) ? ["", "2"] : null);
   const headcount = people ? (people[1] === "do" ? 2 : toNumber(people[1])) : null;
 
   // "from Spice House 7": keep the original capitals out of it, a restaurant is any name after "from" or "at".
@@ -206,9 +211,9 @@ export function understand(message: string): Understood {
   const superlative = has(/\b(cheapest|lowest price|least expensive|sabse (sast[ai]|saste|mehe?ng[ai])|most expensive|priciest|costliest|fastest|quickest|spiciest|hottest|mildest|best rated|(?:highest|top)[\s-]rated)\b/);
   const sort: SortBy | null = has(/\b(most expensive|priciest|costliest|sabse mehe?ng[ai])\b/) ? "price_high" : has(/\b(cheap|cheapest|lowest price|least expensive|affordable|sast[ai]|saste)\b/) ? "price_low"
     : has(/\b(fastest|quickest|asap|as soon as possible|hurry|jaldi)\b/) ? "eta" : has(/\b(spiciest|hottest|sabse teekh?[aie])\b/) ? "spice_high" : has(/\bmildest\b/) ? "spice_low" : null;
-  const compare = has(/\b(less (spicy|spice|hot)|milder|not (so|too|that|as|very) (spicy|hot)|softer|gentler|less (?:heat|fiery)|kam (teekha|tikha|spicy)|(teekha|tikha|spicy) (kam|nahin?|mat)|too (spicy|hot))\b/) ? "milder"
+  const compare = has(/\b(less (spicy|spice|hot)|milder|not (so|too|that|as|very) (spicy|hot)|softer|gentler|less (?:heat|fiery)|kam (teekha|tikha|spicy)|(teekha|tikha|spicy) (kam|nahin?|mat)|too (spicy|hot|fiery))\b/) ? "milder"
     : has(/\b(spicier|more spicy|more (?:heat|spice)|hotter|zyada (teekha|tikha|spicy)|aur (teekha|tikha))\b/) ? "hotter"
-    : !superlative && has(/\b(cheaper|less expensive|too (?:expensive|costly|pricey|much)|mehe?ng[ai]|sasta|saste)\b/) ? "cheaper"
+    : !superlative && has(/\b(cheaper|less expensive|too (?:expensive|costly|pricey|much|steep)|(?:lighter|easier|kinder) on the (?:wallet|pocket)|more than (?:i|we) (?:wanted|planned|hoped) to (?:spend|pay)|mehe?ng[ai]|sasta|saste)\b/) ? "cheaper"
     : has(/\b(faster|quicker|sooner|too (?:slow|long|late))\b/) ? "faster" : null;
   const spice = asks || compare ? null : has(/\b(not spicy|(?:is|are|do|does)n'?t (?:be )?spicy|no spice|nothing (?:too |very |that )?(?:spicy|hot)|no chill?i(?:es)?|bina (?:mirchi?|teekhe)|(?:can'?t|cannot|can not|doesn'?t|don'?t) (?:handle|take|stand|tolerate|do|eat|like) (?:much |any |too much |that much |very )?(?:spicy?|heat|chill?i(?:es)?|hot food|mirchi?)|non[\s-]?spicy|mild|without spice)\b/) ? "mild" : has(/\b(spicy|fiery|teekha|tikha|teekhi|chatpata|masaledar)\b/) ? "hot" : null;
   const size = has(/\b(large|bigger|big one|badi?a? wala)\b/) ? "Large" : has(/\b(regular|smaller|small one|chh?ota)\b/) ? "Regular" : has(/\bcombo\b/) ? "Combo" : null;
@@ -235,7 +240,8 @@ export function understand(message: string): Understood {
   let wishes = t;
   const line = t.trim();
   const swap = /\b(?:swap|replace|change|exchange|switch|badal(?:o| do)?)\s+(.*?)\s*(?:\b(?:for|with|to|by|se)\b\s+(.*))?$/.exec(line);
-  const remove = /\b(?:remove|delete|drop|cancel|take (?:out|off|away)|chuck|ditch|get rid of|hata(?:o| do)?|nikaal(?: do)?)\s*(.*)$/.exec(line) ?? /^(.*?)\s+(?:hata(?:o| do)?|nikaal(?: do)?)$/.exec(line);
+  const remove = /\b(?:remove|delete|drop|cancel|take (?:out|off|away)|chuck|ditch|get rid of|hata(?:o| do)?|nikaal(?: do)?)\s*(.*)$/.exec(line) ?? /^(.*?)\s+(?:hata(?:o| do)?|nikaal(?: do)?)$/.exec(line)
+    ?? /^(?:oh |wait |actually )*(?:i|we)(?:'ve| have)? already (?:have|got) (?:some |enough |the )?([^,.]*?)(?: (?:at home|here|left|ready))*$/.exec(line);
   const nameOf = (s = "") => readWants(s).map((w) => w.query).join(" ") || null;
   if (swap) { target = nameOf(swap[1]); wishes = swap[2] ?? ""; }
   else if (remove) { target = nameOf(remove[1]); wishes = ""; }
@@ -246,7 +252,8 @@ export function understand(message: string): Understood {
   // How many: "make it two", "do kar do", "noodles do kar do", "actually 4".
   const count = (s: string | undefined) => (s === "do" ? 2 : toNumber(s));
   const toQuantity = new RegExp(`\\b(?:make (?:it|that|them|this)|change (?:it )?to|quantity|only|just|x)\\s*(?:x\\s*)?(${NUM})\\b(?! (?:more|less))`).exec(line) ?? new RegExp(`\\b(${NUM}|do) kar (?:do|dijiye|dena)\\b`).exec(line) ?? new RegExp(`\\b(${NUM}) of (?:those|these|them|that|this|it)\\b`).exec(line);
-  const itemQuantity = new RegExp(`^(?:make|change|set) (?:the |my )?(.+?) (?:to |x ?)?(${NUM})(?: please)?$`).exec(line) ?? new RegExp(`^(.+?) (${NUM}|do) kar (?:do|dijiye|dena)$`).exec(line);
+  const itemQuantity = new RegExp(`^(?:make|change|set) (?:the |my )?(.+?) (?:to |x ?)?(${NUM})(?: please)?$`).exec(line)
+    ?? new RegExp(`^(?:bump|raise|increase|reduce|bring|take|cut|up) (?:up |down )?(?:the |my )?(.+?) (?:up |down )?to (${NUM})(?: please)?$`).exec(line) ?? new RegExp(`^(.+?) (${NUM}|do) kar (?:do|dijiye|dena)$`).exec(line);
   const item = itemQuantity ? nameOf(itemQuantity[1]) : null;
   if (item) { target = item; wants.length = 0; }
   const tokens = line.replace(new RegExp(`\\bnot (?:${NUM})\\b`, "g"), " ").split(/[^\p{L}\p{N}']+/u).filter(Boolean);
@@ -255,7 +262,7 @@ export function understand(message: string): Understood {
   const quantity = item ? count(itemQuantity![2]) : count(toQuantity?.[1] ?? alone) ?? (saysTwo(line) && tokens.every((w) => YES.has(w) || /^plates?$/.test(w)) ? 2 : null);
 
   // One more or one less of something: "2 more idlis", "remove one dosa".
-  const more = new RegExp(`\\b(${NUM}|do) (?:more|aur)\\b(?! (?:spicy|spice|time|minutes?))|\\b(?:another|ek aur|aur ek|same again)\\b`).exec(line);
+  const more = new RegExp(`\\b(${NUM}|do) (?:more|aur)\\b(?! (?:spicy|spice|time|minutes?))|\\b(?:another|ek aur|aur ek|same again|(?:wants?|'?ll have|having) the same(?! as)(?: thing| one| dish)?)\\b`).exec(line);
   const less = new RegExp(`\\b(${NUM}) (?:less|fewer|kam)\\b`).exec(line) ?? (remove && new RegExp(`^(?:just |only )?(${NUM})\\b`).exec(remove[1]!));
   let delta: number | null = null;
   if (less) { delta = -(count(less[1]) ?? 1); target ??= nameOf(line.replace(less[0], " ")); }
@@ -281,7 +288,7 @@ export function understand(message: string): Understood {
   else if (has(/\b(track|where('?s| is)? my|order status|status of|kahan|kidhar)\b/)) action = "track";
   else if (delta !== null) action = "more";
   else if (swap && (wants.length || !quantity)) action = "swap";
-  else if (has(/\binstead\b/) && wants.length > 0) action = "swap";
+  else if (has(/\binstead\b|\brather (?:have|get|eat|go (?:for|with))\b|\bon second thoughts?\b|\bchanged my mind\b/) && wants.length > 0) action = "swap";
   else if (remove) action = "remove";
   else if (has(/\b(show|view|see|what'?s in|check)\b.*\bcart\b|^ (my )?cart $/)) action = "view_cart";
   else if ((has(/\b(?:my|the) usual\b(?! (?:portion|size|amount|quantity|time|place))|^\s*usual\b/) && !(wants.length && quantity !== null)) || has(/\b(same as (last|before)|last order|reorder|order again|repeat|wahi|phir se)\b/)) action = "usual"; // the last order again
@@ -311,6 +318,16 @@ export function understand(message: string): Understood {
   };
 }
 
+/** Words the rules read reliably in any combination. "Not", "but", "my friend" and everything else that can turn a sentence around is left out on purpose. */
+const PLAIN = new Set(`a an the i me we want need get give order add remove please pls some with and also for to of from in under below within less than upto max rs rupees inr minutes minute mins min
+  make it that them one more another two people swap replace yes no ok okay thanks hi hello spicy spicier milder mild cheaper cheapest large regular combo special veg non jain dish food something anything
+  what's my the cart show menu track order where is cancel usual kuch aur ek do teen chahiye ke andar mein teekha kar de dena`.split(/\s+/));
+/** A message the rules can be trusted with. Anything else goes to the model, when there is one. */
+export const isPlain = (message: string): boolean => {
+  const tokens = message.toLowerCase().replace(/₹/g, " ").split(/[^\p{L}\p{N}']+/u).filter(Boolean);
+  return tokens.length <= 12 && tokens.every((t) => new RegExp(`^(?:\\d+|${NUM})$`).test(t) || PLAIN.has(t) || isDish(t));
+};
+
 /** "How long will it take?" is about time, "what's in it?" about the label. Null for "can I get a dosa?", which is an order. */
 function readQuestion(all: string): Understood["asks"] {
   if (/\b(how (long|soon|much (more )?time)|when (will|does|can)|what time|\beta\b|kitni der|kitna (?:time|samay|waqt)|kab tak|kab (?:aa|mil|pahunch|pohnch)\p{L}*)\b/u.test(all)) return "time";
@@ -319,6 +336,7 @@ function readQuestion(all: string): Understood["asks"] {
   if (/\b(which|what) (restaurant|place)\b.*\b(is|from|this|it)\b|\bwhere (is|are|does|do) (it|this|that|they|these|the food)\b.*\bfrom\b|\bis (it|this|that|this place|the place|the restaurant|that place) (any )?(good|nice|tasty|clean|ok|okay|rated|well rated)\b/.test(all)) return "place";
   if (/\b(calorie|calories|kcal|nutrition|how (big|many (pieces|people|calories))|serves? how|halal|organic|preservatives?|portion size)\b/.test(all) && /\?|^ (how|is|are|does|do|what)\b/.test(all)) return "unlabelled";
   if (/\bwhat'?s in (it|this|that|them|the (?!cart))|\bwhat (is|are) in (it|this|that|the (?!cart))|\bingredients?\b|\bany \p{L}+ in (it|this|that|them)\b|\bkya hai (isme|ismein|usme)\b|\b(isme|ismein) kya\b/u.test(all)) return "label";
+  if (/\bhow (?:hot|spicy|mild|teekha|tikha) (?:is|are|will)\b/.test(all)) return "label";
   if (/\b(is|are|does|do|isn't|aren't|doesn't|will|how|kya) (spicy (is|are) )?(it|this|that|these|those|they|them|the|both|yeh|ye) .*\b(spicy|hot|mild|sweet|veg|vegetarian|vegan|jain|egg|eggs|nuts?|peanuts?|dairy|milk|gluten|wheat|soy|teekha|contain|have|healthy|oily|safe|free)\b/.test(all) && !/\bwhat (else )?(do|does)\b|\b(do|does) (they|it) have (any )?(something|anything|other)\b/.test(all)) return "label";
   return null;
 }

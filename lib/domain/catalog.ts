@@ -133,7 +133,13 @@ export async function search(sql: Sql, user: User, f: SearchFilters) {
     results.push({ ...card, match_count: matching.length, matching_dishes: matching.slice(0, 4) });
   }
   results.sort((a, b) => Number(b.is_open) - Number(a.is_open) || order(a.matching_dishes[0]!, b.matching_dishes[0]!) || b.rating - a.rating);
-  return { restaurants: results.slice(0, f.limit ?? 5), hidden, note: explain(results.length, hidden) };
+  let note = explain(results.length, hidden);
+  // Mutton biryani is sold by "Biryani" places, not "North Indian" ones. A caller who guessed the cuisine wrong should hear that, not that it doesn't exist.
+  if (!results.length && cuisine && query.length && !Object.values(hidden).some(Boolean)) {
+    const other = await search(sql, user, { ...f, cuisine: undefined });
+    if (other.restaurants.length) note = `No ${cuisine} restaurant has it, but these do: ${[...new Set(other.restaurants.map((r) => r.cuisine))].join(", ")}. Search again without cuisine.`;
+  }
+  return { restaurants: results.slice(0, f.limit ?? 5), hidden, note };
 }
 
 /** Counts of dishes that matched the request but were left out, so the agent can say why honestly. */

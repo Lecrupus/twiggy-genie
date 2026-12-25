@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CartView } from "../domain/cart";
 import type { GenieEvent, GenieState, Preview } from "./types";
+import { isTracked, normaliseAllergens } from "../domain/guardrails";
 import { rupees } from "../domain/money";
 
 type Args = Record<string, unknown>;
@@ -56,6 +57,8 @@ export class ToolSession {
     const args = { ...input };
     if (TAKES_LIMITS.has(name)) {
       const said = Array.isArray(args.avoid_allergens) ? (args.avoid_allergens as string[]) : [];
+      // An allergy only the model understood ("she swells up after shrimp") is remembered like any other. It can add to the list, never shorten it.
+      this.state.avoid = [...new Set([...this.state.avoid, ...normaliseAllergens(said).filter(isTracked)])];
       const avoid = [...new Set([...said, ...this.state.avoid])];
       if (avoid.length) args.avoid_allergens = avoid;
       if (this.state.diet && args.diet !== "jain") args.diet = this.state.diet;

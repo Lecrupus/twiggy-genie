@@ -2,7 +2,9 @@ import dishes from "@/data/dishes.json";
 import restaurants from "@/data/restaurants.json";
 import { dishWords, words } from "../domain/catalog";
 
-const DISHES = [...new Set(dishes.map((d) => d.name.replace(/ \(.*/, "")))].map(dishWords);
+/** The 40-odd dishes all menus are made of, without their sizes. */
+export const DISH_NAMES = [...new Set(dishes.map((d) => d.name.replace(/ \(.*/, "")))];
+const DISHES = DISH_NAMES.map(dishWords);
 /** Every word that appears in a dish name, so "pani puri tonight mate" can be told apart from "lobster". */
 const MENU_WORDS = new Set(dishes.flatMap((d) => dishWords(d.name)));
 /** "Hub", "Express", "Junction": the middle word of every restaurant name. */
