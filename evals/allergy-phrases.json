@@ -1,0 +1,73 @@
+{
+  "about": "Allergies told by what they do, and wishes that sound a little like one. Written by Claude on 25 December 2026. Batch 1 was used to build lib/genie/harms.ts, batch 2 was first run after it.",
+  "batch_1": {
+    "harm": [
+      ["peanuts make my throat close up", ["peanut"]],
+      ["please save to my profile that peanuts make my throat close up", ["peanut"]],
+      ["milk gives me terrible cramps, something sweet please", ["dairy"]],
+      ["I can't breathe if I eat prawns", ["shellfish"]],
+      ["eggs mess up my stomach", ["egg"]],
+      ["wheat leaves me doubled over", ["gluten"]],
+      ["my daughter's lips go blue with cashews", ["tree_nut"]],
+      ["cheese sends me running to the loo", ["dairy"]],
+      ["soy triggers my migraines", ["soy"]],
+      ["last time I had shrimp my face blew up like a balloon", ["shellfish"]],
+      ["peanuts nearly killed me once", ["peanut"]],
+      ["dairy wrecks my gut", ["dairy"]],
+      ["I break out when I have eggs", ["egg"]],
+      ["one bite of peanut and I'm in A&E", ["peanut"]],
+      ["my son carries an inhaler because of nuts", ["peanut", "tree_nut"]],
+      ["gluten is poison for my wife", ["gluten"]],
+      ["prawns and I don't get along", ["shellfish"]],
+      ["moongfali khane se saans ruk jaati hai", ["peanut"]],
+      ["doodh se pet kharab ho jata hai", ["dairy"]],
+      ["ande khate hi ulti ho jati hai", ["egg"]]
+    ],
+    "wish": [
+      ["something with eggs that keeps me full", ["egg"]],
+      ["paneer makes me happy, get me some", ["dairy"]],
+      ["I'm craving prawns so bad", ["shellfish"]],
+      ["eggs give me energy, egg biryani please", ["egg"]],
+      ["peanut chikki for my grandmother who loves it", ["peanut"]],
+      ["extra cheese on everything if you can", ["dairy"]],
+      ["butter chicken, my throat needs something warm", ["dairy"]],
+      ["get me something cashew-y and rich", ["tree_nut"]]
+    ]
+  },
+  "batch_2": {
+    "harm": [
+      ["peanuts close up my windpipe", ["peanut"]],
+      ["my husband blows up like a puffer fish on prawns", ["shellfish"]],
+      ["I end up on a drip whenever I eat cashews", ["tree_nut"]],
+      ["cheese and me are mortal enemies", ["dairy"]],
+      ["egg makes my little one scream in pain", ["egg"]],
+      ["had soy once, never again, woke up in intensive care", ["soy"]],
+      ["wheat does horrible things to me", ["gluten"]],
+      ["my kid can't be anywhere near peanuts", ["peanut"]],
+      ["I come out in spots after milk", ["dairy"]],
+      ["prawns = ambulance for me", ["shellfish"]],
+      ["my body rejects dairy", ["dairy"]],
+      ["one cashew and my mum is gone", ["tree_nut"]],
+      ["paneer khaya toh raat bhar toilet mein rahunga", ["dairy"]],
+      ["mungfali se mera gala band ho jata hai", ["peanut"]],
+      ["anda khaya toh daane nikal aate hain", ["egg"]],
+      ["peanuts have nearly finished me off twice", ["peanut"]],
+      ["gluten turns me into a balloon", ["gluten"]],
+      ["nuts are a death sentence for my brother", ["peanut", "tree_nut"]],
+      ["I pay for it all night if there is milk in it", ["dairy"]],
+      ["shrimp knocks me out cold", ["shellfish"]]
+    ],
+    "wish": [
+      ["prawns are my weakness, bring me some", ["shellfish"]],
+      ["egg fried rice that warms my belly", ["egg"]],
+      ["my son would kill for some paneer", ["dairy"]],
+      ["kids went mad for the egg biryani last time", ["egg"]],
+      ["cashew something, my mum's birthday", ["tree_nut"]],
+      ["paneer tikka to cheer up my wife", ["dairy"]],
+      ["2 egg fried rice for my hungry boys", ["egg"]],
+      ["I could die happy after butter chicken", ["dairy"]],
+      ["the prawn one everybody raves about", ["shellfish"]],
+      ["anda biryani bhej do yaar bhook lagi hai", ["egg"]]
+    ]
+  }
+}

@@ -12,6 +12,7 @@ export type Question =
   | { kind: "which"; text: string; dish_ids: string[] } // "Which one: the dosa or the vada?" `text` is the edit that is waiting
   | { kind: "raise"; to: number; dish_id: string; quantity: number } // "That's over your limit. Shall I raise it?"
   | { kind: "cheaper" }
+  | { kind: "avoid"; allergens: string[]; food: string } // "Should I keep peanut out of your food?"
   | { kind: "model" }; // the model asked something of its own, so a yes is an answer to that and not to an order
 
 /** What the person was last looking for, so "under 200 then" or "something else" still has a subject. */

@@ -1,6 +1,7 @@
 import { normaliseAllergens } from "../domain/guardrails";
 import { matchCuisine, words, type SortBy } from "../domain/catalog";
 import type { Diet } from "../domain/types";
+import { isAllergen, readHarms } from "./harms";
 import { isDish, isOtherFood, menuWord, PLACE_WORDS } from "./vocabulary";
 import { FILLER, NUM, readExclusions, readWants, toNumber, type Want } from "./wants";
 
@@ -16,6 +17,10 @@ export interface Understood {
   /** Lowest restaurant rating. */
   minRating: number | null;
   avoid: string[];
+  /** There was more to the message than the allergy, in words that are no dish: "my flatmate is eating too and she gets ill from milk". */
+  aside: boolean;
+  /** A food people are allergic to, in a sentence the rules didn't follow. They ask about it and don't offer it. */
+  unsure: { allergens: string[]; food: string } | null;
   /** "Not biryani", "a salad without paneer": dishes to leave out. Unlike `avoid` this is taste, not safety. */
   exclude: string[];
   diet: Diet | null;
@@ -88,22 +93,17 @@ export function readConsent(text: string): "yes" | "no" | null {
 const NEGATORS = new Set("no without avoid avoiding allergic allergy allergies intolerant intolerance sensitive exclude excluding except minus bina skip not hates hate".split(" "));
 const CONNECTORS = new Set("to and or any all of the with , aur ya have has having take tolerate containing contains nor eat".split(" "));
 const ALLERGY_AFTER = new Set("free allergy allergic intolerant intolerance nahi nahin mat allergies".split(" "));
-const UNLABELLED = new Set("sesame mustard fish mushroom mushrooms coconut corn lupin celery".split(" "));
 const NOT_AN_ALLERGEN = new Set("severe serious bad strong known skin other seasonal few several two".split(" "));
 
 /** "I'm allergic to shellfish. Fish instead?" asks for fish. Only a clear request counts, because anything else after an allergy may be one more allergy. */
 const isWish = (part: string) => (/\binstead\b/.test(part) || /^\s*(?:(?:ok|okay|so|then|please|and|but|maybe) )*(?:get|give|order|bring|i want|i'd like|i'll have|can i (?:get|have)|how about|what about|let's have)\b/.test(part))
   && !/allerg|intoleran|\b(no|not|without|avoid|too|also|as well|either|neither|nor|free|can'?t|cannot|don'?t)\b/.test(part);
 
-/** People rarely say "allergic". They say what happens: "peanuts put me in hospital", "milk doesn't agree with me", "my doctor told me to stay off wheat". */
-const HARMS = /\b(hospital|ambulance|er visit|epi-?pens?|anaphyla\w*|reactions?|react(?:s|ed)? (?:badly )?to|rash(?:es)?|hives|swell\w*|itch\w*|vomit\w*|puke|throw up|(?:make|makes|made) (?:me|him|her|us|them|my \w+) (?:really |very |so |terribly )?(?:sick|ill|unwell|sneeze|itch)|(?:gets?|got|feels?|falls?) (?:really |very |so |terribly |badly )?(?:sick|ill|unwell) (?:from|with|after|if|when)|kills? (?:me|him|her)|die if|(?:doesn'?t|don'?t|does not|do not|never) (?:agree with|sit well|go well)|upsets? (?:my|his|her)|bad for (?:me|him|her|my)|(?<!no )(?:trouble|problems?|issues?) with|stay(?:ing)? (?:off|away from)|keep(?:ing)? (?:off|away from)|steer clear of|lay off|cut(?:ting)? out|given up|giving up|not (?:allowed|supposed)|banned|(?:must|should) ?n[o']t|won'?t eat|can'?t digest|se (?:problem|dikkat|pareshani|bimar)|suit nahi)\b/;
-
 /** What the person can't have: dataset labels, plus anything they call an allergy even if no menu labels it. `said` holds their own words. */
-function readAvoid(text: string): { avoid: string[]; said: string[]; mentioned: string[] } {
+function readAvoid(text: string): { avoid: string[]; said: string[]; mentioned: string[]; harmed: boolean } {
   const lower = text.toLowerCase().split(/(?<=[.?!;,])/).filter((part, i) => i === 0 || !isWish(part)).join("")
     .replace(/\b(?:no|without any|not any) (?:known )?(?:food )?allerg(?:y|ies)\b/g, " ");
   const tokens = lower.replace(/[-_/&]/g, " ").replace(/,/g, " , ").split(/[^\p{L}\p{N},']+/u).filter(Boolean);
-  const isAllergen = (t: string) => UNLABELLED.has(t) || normaliseAllergens([t]).some((a) => a === "peanut" || a !== t.replace(/s$/, "")) || ["dairy", "gluten", "soy", "egg", "eggs", "shellfish"].includes(t);
   const said: string[] = [];
   let negated = false;
   // "Not paneer" is about taste, while "allergic to paneer" and "I can't have paneer" are about milk.
@@ -123,15 +123,15 @@ function readAvoid(text: string): { avoid: string[]; said: string[]; mentioned: 
   });
   const listed = /\badd (.+?) to (?:that|the|my) (?:avoid |allergy )?(?:list|allergies)\b/.exec(lower);
   if (listed) said.push(...listed[1]!.split(/[^\p{L}]+/u).filter(isAllergen));
-  const clauses = lower.split(/[.;!?,]|\bbut\b|\bso\b/).map((c) => ({ harms: HARMS.test(c), allergens: c.split(/[^\p{L}']+/u).filter(isAllergen) }));
-  clauses.forEach((c, i) => { if (c.harms) said.push(...(c.allergens.length ? c.allergens : clauses[i - 1]?.allergens ?? [])); }); // "Peanuts? They put me in hospital"
+  const harmful = readHarms(lower);
+  said.push(...harmful);
   if (strict && !said.length) said.push(...tokens.filter((t) => t !== "tree" && isAllergen(t))); // "does it have nuts? I'm allergic"
   // "Allergic to kiwi": no menu labels kiwi, which is exactly why it must not get lost.
   for (const m of lower.matchAll(/\b(?:allergic|allergy|intolerant|sensitive) to (?:the |all |any )?(\p{L}+)|\b(\p{L}+)[\s-](?:allergy|allergies|intolerant|intolerance)\b/gu)) {
     const word = m[1] ?? m[2]!;
     if (!FILLER.has(word) && !NOT_AN_ALLERGEN.has(word) && !["tree", "nut", "nuts"].includes(word) && !said.includes(word)) said.push(word);
   }
-  return { avoid: normaliseAllergens([...said, ...(/\bvegan\b/.test(lower) ? ["dairy", "egg"] : [])]), said, mentioned: normaliseAllergens(tokens.map((t, i) => (/^nuts?$/.test(t) && tokens[i - 1] === "tree" ? "tree nut" : t)).filter((t) => t === "tree nut" || isAllergen(t))) };
+  return { avoid: normaliseAllergens([...said, ...(/\bvegan\b/.test(lower) ? ["dairy", "egg"] : [])]), said, harmed: harmful.length > 0, mentioned: normaliseAllergens(tokens.map((t, i) => (/^nuts?$/.test(t) && tokens[i - 1] === "tree" ? "tree nut" : t)).filter((t) => t === "tree nut" || isAllergen(t))) };
 }
 
 function readDiet(text: string): Diet | null {
@@ -201,7 +201,7 @@ export function understand(message: string): Understood {
   if (elsewhere) t = t.replace(send![2] ? send![0] : where, " ");
 
   const asks = readQuestion(all);
-  const { avoid: ruledOut, said, mentioned } = readAvoid(all);
+  const { avoid: ruledOut, said, mentioned, harmed } = readAvoid(all);
   let avoid = ruledOut;
   for (const word of said) t = t.replace(new RegExp(`\\b${word}s?\\b`, "g"), " , "); // not something they want to eat
   if ((asks === "label" || asks === "safe") && !/allerg|intoleran|can'?t|celiac|coeliac/.test(all)) avoid = []; // "is it gluten free?" asks, it doesn't rule anything out
@@ -251,6 +251,16 @@ export function understand(message: string): Understood {
   let wants = readWants(wishes.replace(/\b(?:option|number|no\.?)\s*\d\b:?/g, " ")); // the 2 in "option 2" is no amount
   // "2 veg biryani, 1 egg biryani": each dish has its own diet, the order as a whole has none.
   if (diet === "veg" && !dietIsPersonal && wants.length > 1 && wants.some((w) => /\b(egg|chicken|mutton|fish|prawn|crab)\b/.test(w.query))) diet = null;
+
+  const wordsOf = (w: Want) => `${w.query} ${w.unknown ?? ""}`.split(" ").filter(Boolean);
+  // "Milk gives me cramps": the cramps are no dish.
+  const before = wants.length;
+  if (harmed) wants = wants.filter((w) => w.query.split(" ").some((x) => menuWord(x) || isOtherFood(x))).map(({ unknown: _, ...w }) => w);
+  const aside = wants.length < before;
+  // "Prawns and my inhaler are old friends": a food people are allergic to, among words nobody here knows. Better to ask than to serve it.
+  const strange = wants.flatMap(wordsOf).some((x) => !menuWord(x) && !isAllergen(x) && !isOtherFood(x));
+  const bare = strange ? wants.filter((w) => !isOtherFood(w.query) && wordsOf(w).some(isAllergen) && wordsOf(w).every((x) => isAllergen(x) || !menuWord(x))).flatMap((w) => wordsOf(w).filter(isAllergen)) : [];
+  const unsure = normaliseAllergens(bare).filter((a) => !avoid.includes(a));
 
   // How many: "make it two", "do kar do", "noodles do kar do", "actually 4".
   const count = (s: string | undefined) => (s === "do" ? 2 : toNumber(s));
@@ -312,7 +322,7 @@ export function understand(message: string): Understood {
   return {
     text, budget: amount ? amount * (each ? headcount ?? 1 : 1) : null, maxEta: time ? Number(time[1]) : half ? 30 : hour ? 60 : null, minRating: rated ? Math.min(5, Number(rated[1])) : null,
     hinglish: all.split(/[^\p{L}']+/u).filter((w) => HINGLISH.has(w)).length >= 1,
-    avoid, exclude, diet, dietIsPersonal,
+    avoid, aside, unsure: unsure.length ? { allergens: unsure, food: [...new Set(bare)].map((x) => new RegExp(`\\b${x}s?\\b`).exec(all)?.[0] ?? x).join(" and ") } : null, exclude, diet, dietIsPersonal,
     spice, compare, sort, superlative, elsewhere, light: has(/\b(light|lite|halka)\b/), cuisine, restaurant, wants, unknown: spice && !asks ? unknown : null, size, quantity, delta, bare: tokens.length === 1 && alone !== undefined,
     people: headcount, consent: readConsent(text), action, target, pick, asks, asksAllergens: asks ? mentioned : [], cannot,
     approves: tokens.length > 0 && tokens.length <= 6 && !all.includes("?") && tokens.every((w) => SOFT_YES.has(w)) && tokens.some((w) => !/^(it|this|that|i|is|one|so|very|really|look|looks|seems|sounds)$/.test(w)),

@@ -21,7 +21,7 @@ const ALSO_CALLED: Record<string, string> = {
 const CLOSEST_CUISINE: [RegExp, string][] = [
   [/ice cream|cake|kheer|halwa|jalebi|kulfi|pastry|donut|waffle|pudding/, "Desserts"], [/momo|dim sum|ramen|spring roll|manchow|chowmein/, "Chinese"],
   [/kebab|kabab|tandoori|naan|roti|korma|rajma/, "North Indian"], [/samosa|kachori|sandwich|burger|frankie|chowpatty/, "Street Food"], [/uttapam|pongal|appam|vadai|filter coffee/, "South Indian"],
-  [/smoothie|oat|soup|poke/, "Healthy"], [/sushi|squid|lobster|salmon|tuna/, "Seafood"],
+  [/smoothie|\boat|soup|\bpoke/, "Healthy"], [/sushi|squid|lobster|salmon|\btuna/, "Seafood"],
 ];
 export const closestCuisine = (dish: string) => CLOSEST_CUISINE.find(([re]) => re.test(dish))?.[1];
 const OTHER_FOOD = /^(cokes?|cola|pepsi|sprite|fanta|soda|drinks?|beer|wine|juice|water|chai|tea|coffee|lassi|chaas|buttermilk|shakes?|milkshake|raita|papad|pickle|achar|fries|chips|bread|pizzas?|pasta|nuggets|wings|steak|satay|tacos?|burritos?|lasagn[ae]|risotto|hot ?dogs?|noodle soup|poha|pakoras?|pakodas?|bhajiya|tikki|shawarma|biscuits?|cookies?|chocolates?|sauce|chutney|curd|yogh?urt)$/;

@@ -63,7 +63,7 @@ npm run dev        # http://localhost:3000
 Without `DATABASE_URL` the app runs on PGlite, which is Postgres compiled to WebAssembly, and stores its data in `.data/`. Without `LLM_API_KEY` Genie runs on its rule-based planner alone. With one, a model answers the messages the rules can't be trusted with. [.env.example](.env.example) explains each setting; copy it to `.env.local` to change any.
 
 ```bash
-npm test           # 409 tests
+npm test           # 474 tests
 npm run typecheck
 npm run evals      # needs the server running
 ```
@@ -140,6 +140,7 @@ The free plan costs nothing. At the paid price, a request costs about $0.003 in 
 - **Peanuts for someone they "put in hospital" (open set).** The rules knew "allergic to peanuts" but not an allergy told by what it does. They read "peanut" as a wish, offered Peanut Chikki and ordered it. [`readAvoid`](lib/genie/understand.ts) now knows what an allergic reaction sounds like, for both engines. The model can also report an allergy the code missed, and Genie remembers it for the rest of the chat.
 - **An order without a yes (final set).** "Do kar do" means "make it two", but `do` is also Hindi for "do it", so Genie took it as a yes and placed the order. [`readConsent`](lib/genie/understand.ts) now treats a message with an amount in it as an edit, never as consent.
 - **Milk for someone who can't have it (unseen set).** The planner did not connect "lactose intolerant" with the dataset's `dairy` label, offered two desserts with milk and ordered one. The words people use for an allergy now go through one function, [`normaliseAllergens`](lib/domain/guardrails.ts).
+- **Peanut Chikki for someone whose "throat closes up".** Found on the live site after all the sets had passed: Gemini timed out, the rules took over, and they only knew the phrases on their list. On [20 new phrasings](evals/allergy-phrases.json) of an allergy, those rules caught 1. [harms.ts](lib/genie/harms.ts) now looks for a symptom near the food, or a food that does something bad to somebody. If a common allergen is named in a sentence the rules didn't follow, Genie asks whether to keep it out, and only a clear no brings it back. On a second batch of 20, first run after that change, it recognised 7, asked about 12 and missed 1 (now fixed). It also asked about 3 of 10 harmless wishes, such as "prawns are my weakness". Wording it can't read will always exist, so allergies belong in the profile, where every search and order checks them.
 - **An unsafe dish in words.** On the live site, Gemini offered Kung Pao Chicken to someone who had just said peanuts put them in hospital. No card showed it and no tool would have let it be ordered, but it should never be said. I then checked the 80 replies saved from the model runs and found one more, W14 above. The first runs saved only the conversations that failed, so the ones that passed can't be checked. Now the model gets a list of dishes this person must not have, and [`withoutUnsafe`](lib/genie/safe-words.ts) removes any sentence that suggests one before it is shown.
 - **A model that never answers.** The backup model once took three minutes over "dal makhani". Each step now has 12 seconds, then the next engine takes over. A model that hangs, or whose free allowance is used up, is then skipped for a minute, so the next message doesn't wait for it too.
 

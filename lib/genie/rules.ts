@@ -21,6 +21,11 @@ export async function runRules(input: Omit<Turn, "menus">): Promise<string> {
 
   const settled = await settle(turn, say);
   if (settled !== null) return settled;
+  const { unsure } = turn.u;
+  if (unsure && ["order", "add", "swap", "restart"].includes(turn.u.action)) {
+    state.question = { kind: "avoid", ...unsure };
+    return say(`I didn't follow all of that, and I don't want to guess about ${unsure.food}. Should I keep ${unsure.food} out of your food?`, `Poora samajh nahi aaya, aur ${unsure.food} ke baare mein andaza nahi lagana. Kya ${unsure.food} aapke khane se door rakhun?`);
+  }
 
   const edits = turn.cart.items.length ? splitEdits(turn.u.text) : [];
   if (edits.length < 2) return act(turn, say);
@@ -52,6 +57,7 @@ async function settle(turn: Turn, say: Say): Promise<string | null> {
     const r = await tools.call<CartView>("add_to_cart", { dish_id: asked.dish_id, quantity: asked.quantity });
     return r.ok ? added(r.data, say) : r.message;
   }
+  if (asked?.kind === "avoid" && u.consent === "no" && !u.wants.length) return act({ ...turn, u: understand(asked.food) }, say); // so they do want it
   if (asked?.kind === "cheaper" && u.consent === "yes") return refit({ ...turn, u: { ...u, compare: "cheaper" } }, say);
   return null;
 }
@@ -145,7 +151,7 @@ async function act(turn: Turn, say: Say): Promise<string> {
     if (isTooVague(u)) {
       if (state.topic && (setsLimits(u) || u.compare)) return order(turn, say); // "under 200 then" still means the biryani
       if (u.maxEta !== null) return surprise(turn, say, say(`These can reach you within ${u.maxEta} minutes. Which one?`, `Yeh ${u.maxEta} minute ke andar pahunch jayenge. Kaunsa?`)); // someone in a hurry wants options, not a question
-      return state.asked || u.delegates ? surprise(turn, say) : clarify(turn, say);
+      return state.asked || u.delegates || u.avoid.length ? surprise(turn, say) : clarify(turn, say);
     }
     return order(turn, say);
   }
@@ -178,7 +184,8 @@ async function surprise(turn: Turn, say: Say, lead?: string): Promise<string> {
   if (!state.options.length) return clarify(turn, say);
   state.seen.push(...state.options.map((o) => o.name));
   turn.emit({ type: "options", options: state.options });
-  return lead ?? say("Here are three highly rated picks that suit you. Which one?", "Yeh teen sabse acche options hain. Kaunsa?");
+  const foods = u.avoid.map(label).join(" or "); // told an allergy and nothing else
+  return lead ?? `${foods ? say(`Noted, nothing with ${foods} in this chat. `, `Theek hai, is chat mein ${foods} wala kuch nahi. `) : ""}${say("Here are three highly rated picks that suit you. Which one?", "Yeh teen sabse acche options hain. Kaunsa?")}`;
 }
 
 function clarify({ user, state }: Turn, say: Say): string {

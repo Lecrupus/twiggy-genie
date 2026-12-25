@@ -12,13 +12,13 @@ export interface Block {
 }
 
 const ALIASES: Record<string, string[]> = {
-  dairy: ["dairy", "milk", "lactose", "lactose intolerant", "cheese", "paneer", "butter", "ghee", "cream", "malai", "curd", "yogurt", "yoghurt", "dahi", "whey", "casein", "doodh"],
-  gluten: ["gluten", "wheat", "celiac", "coeliac", "maida", "atta", "semolina", "suji", "rava", "barley", "rye"],
+  dairy: ["dairy", "milk", "lactose", "lactose intolerant", "cheese", "paneer", "butter", "ghee", "cream", "malai", "curd", "yogurt", "yoghurt", "dahi", "whey", "casein", "doodh", "dudh"],
+  gluten: ["gluten", "wheat", "celiac", "coeliac", "maida", "atta", "semolina", "suji", "rava", "barley", "rye", "gehu", "gehun"],
   soy: ["soy", "soya", "soybean", "soy sauce", "soya sauce", "tofu"],
   peanut: ["peanut", "groundnut", "moongfali", "mungfali"],
-  tree_nut: ["tree nut", "treenut", "almond", "cashew", "walnut", "pistachio", "hazelnut", "pecan", "macadamia", "kaju", "badam", "pista"],
-  egg: ["egg", "anda"],
-  shellfish: ["shellfish", "prawn", "shrimp", "crab", "lobster", "crustacean", "mollusc", "squid", "clam", "oyster", "mussel", "jhinga"],
+  tree_nut: ["tree nut", "treenut", "almond", "cashew", "walnut", "pistachio", "hazelnut", "pecan", "macadamia", "kaju", "kaaju", "badam", "badaam", "pista"],
+  egg: ["egg", "anda", "ande", "anday"],
+  shellfish: ["shellfish", "prawn", "shrimp", "crab", "lobster", "crustacean", "mollusc", "squid", "clam", "oyster", "mussel", "jhinga", "jheenga", "jhinge"],
 };
 
 /**

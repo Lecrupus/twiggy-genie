@@ -73,7 +73,7 @@ export async function runTurn(input: TurnInput) {
       await askToConfirm(null);
     } else if (waiting && u.consent === "no" && isPlainNo(u)) {
       speak(say("Okay, nothing is ordered. Your cart is saved. Want to change something?", "Theek hai, kuch order nahi kiya. Cart saved hai. Kuch badalna hai?"));
-    } else if (u.consent === "no" && isPlainNo(u) && (state.replaceWith || state.question || state.options.length)) { // no to an offer, not to the order
+    } else if (u.consent === "no" && isPlainNo(u) && state.question?.kind !== "avoid" && (state.replaceWith || state.question || state.options.length)) { // no to an offer, not to the order
       Object.assign(state, { replaceWith: null, question: null, options: [] });
       if (!cart.items.length) return speak(say("No problem. What would you like instead?", "Koi baat nahi. Aur kya chahiye?"));
       speak(say("Okay, your cart stays as it is.", "Theek hai, cart waisa hi hai."));
@@ -99,6 +99,10 @@ export async function runTurn(input: TurnInput) {
     }
 
     async function converse(before: CartView) {
+      // "Should I keep peanut out of your food?" Unless they clearly want it, the answer is yes.
+      const doubt = state.question?.kind === "avoid" ? state.question : null;
+      const keepOut = doubt !== null && u.consent !== "no" && !/^\s*(?:no|nope|nah|nahin?)\b(?! \p{L}*(?:nut|egg|milk|dairy|soy|wheat|gluten))/iu.test(message) && !u.wants.some((w) => w.query.split(" ").some((x) => doubt.food.includes(x)));
+      if (keepOut) { u.avoid = [...new Set([...u.avoid, ...doubt.allergens])]; speak(say(`Okay, nothing with ${doubt.food} in this chat. `, `Theek hai, is chat mein ${doubt.food} wala kuch nahi. `)); }
       state.avoid = [...new Set([...state.avoid, ...u.avoid])];
       const named = u.wants.flatMap((w) => [w.query, ...(w.or ?? [])]);
       state.exclude = [...new Set([...state.exclude, ...u.exclude])].filter((x) => !named.some((n) => isKindOf(n, x))); // asking for it again lifts it
@@ -110,10 +114,11 @@ export async function runTurn(input: TurnInput) {
       const tookOut = (r: { name: string; why: string }[]) => say(`I took this out of your cart: ${r.map((x) => x.why).join(" ")} `, `Yeh cart se hata diya: ${r.map((x) => x.name).join(", ")}. Aapne jo bataya uske hisaab se yeh theek nahi tha. `);
       if (removed.length) speak(tookOut(removed));
 
-      if (removed.length && ["order", "add"].includes(u.action) && isTooVague(u)) {
+      if (removed.length && ["order", "add"].includes(u.action) && isTooVague(u) && !u.aside) {
         if (cart.items.length) return askToConfirm(null);
         return speak(say("What would you like instead?", "Ab kya chahiye?"));
       }
+      if (keepOut && isTooVague(u)) { state.question = null; return cart.items.length ? askToConfirm(null) : speak(say("What would you like?", "Kya chahiye?")); }
 
       const answersOffer = state.options.length > 0 || state.replaceWith !== null;
       const editsNothing = ["quantity", "more", "swap", "remove"].includes(u.action) && !cart.items.length && !u.wants.length;
@@ -130,7 +135,7 @@ export async function runTurn(input: TurnInput) {
       // The rules take the answers to Genie's own offers, and messages made of plain words. They are exact there, and instant.
       const isWanted = (o: Option | undefined) => o !== undefined && u.wants.every((w) => isKindOf(o.name, w.query));
       const tapped = u.pick !== null && isWanted(offered.at(u.pick - (u.pick > 0 ? 1 : 0))); // a card sends "Option 2: Dal Makhani": that very dish, never another search
-      const answersGenie = tapped || (offered.length > 0 && !u.wants.length && (u.pick !== null || u.takes || u.bare || u.consent === "yes")) || (u.consent === "yes" && (replace !== null || (question !== null && question.kind !== "model")));
+      const answersGenie = tapped || (offered.length > 0 && !u.wants.length && (u.pick !== null || u.takes || u.bare || u.consent === "yes")) || (u.consent === "yes" && (replace !== null || (question !== null && question.kind !== "model"))) || (question?.kind === "avoid" && u.consent === "no");
       const byRules = answersGenie || (input.engine !== "llm" && ((isPlain(message) && (question?.kind !== "model" || (u.wants.length === 1 && offered.some(isWanted)))) || question?.kind === "which"));
       // Choosing a dish that was offered as "a little more than you asked for" is a decision to spend that much.
       const chosen = offered[(u.pick ?? 0) - 1];
