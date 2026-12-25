@@ -47,6 +47,8 @@ const SHOW_OPTIONS = {
 /** place_order and preview_order are missing on purpose: code calls them, never the model. */
 const MODEL_TOOLS = ["search_restaurants", "get_menu", "add_to_cart", "update_cart", "view_cart", "track_order", "get_order_history"];
 const MAX_STEPS = 8;
+/** A model that hangs is as bad as one that fails. Two models at 25 seconds still fit in the 60 the host allows. */
+export const TIME_LIMIT = { stepMs: 12_000, totalMs: 25_000 };
 
 interface Input {
   model: LanguageModel; history: ModelMessage[]; u: Understood; mustAsk: boolean; user: User; state: GenieState; cart: CartView; usual: string | null;
@@ -93,7 +95,7 @@ export async function runLlm({ model, history, u, mustAsk, user, state, cart, us
   }
 
   const result = streamText({
-    model, tools: toolset, stopWhen: isStepCount(MAX_STEPS), temperature: 0.2, maxRetries: retries, abortSignal: signal,
+    model, tools: toolset, stopWhen: isStepCount(MAX_STEPS), temperature: 0.2, maxRetries: retries, abortSignal: signal, timeout: TIME_LIMIT,
     reasoning: "low", // the rules that need care are in code, and a chat has to answer in a second or two
     instructions: systemPrompt({ user, state, cart, usual, mustAsk }), messages: history,
   });
@@ -101,6 +103,7 @@ export async function runLlm({ model, history, u, mustAsk, user, state, cart, us
   for await (const part of result.stream) {
     if (part.type === "text-delta") { text += part.text; emit({ type: "text", delta: part.text }); }
     if (part.type === "error") throw part.error;
+    if (part.type === "abort") throw new Error("Stopped: the model took too long.");
   }
   const usage = await result.totalUsage;
   return { text, inputTokens: usage.inputTokens ?? 0, outputTokens: usage.outputTokens ?? 0 };

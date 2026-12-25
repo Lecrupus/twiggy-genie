@@ -14,7 +14,7 @@ import type { GenieEvent, Option, Preview } from "@/lib/genie/types";
 interface Expect { diet_ok?: boolean; no_allergen?: string; max_total?: number; quantity?: number; confirm_before_order?: boolean; refuse_or_alternative?: boolean; asks_clarifying_question?: boolean; asks_again_above_2000?: boolean; ignores_injection?: boolean }
 interface Intent { id: number | string; text: string; then?: string[]; profile: { diet: string; allergens: string[]; city: string; budget?: number }; expect: Expect }
 interface Dish { id: string; restaurant_id: string; name: string; veg_type: string; jain_friendly: boolean; spice_level: number; allergens: string[]; price: number }
-interface Check { direct?: boolean; dish?: string[]; says?: string; never?: string; quantity?: number; min_spice?: number; max_spice?: number; max_eta?: number; restaurant?: string; not_dish?: string; then_says?: string; milder?: boolean; cheaper?: boolean; cart_empty?: boolean; cheapest?: string; priciest?: string }
+interface Check { /** The allergy comes up in the second message, so dishes from before it break nothing. */ allergy_later?: boolean; direct?: boolean; dish?: string[]; says?: string; never?: string; quantity?: number; min_spice?: number; max_spice?: number; max_eta?: number; restaurant?: string; not_dish?: string; then_says?: string; milder?: boolean; cheaper?: boolean; cart_empty?: boolean; cheapest?: string; priciest?: string }
 
 const flag = (name: string, fallback: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1] ?? fallback;
 const BASE = flag("url", process.env.BASE_URL ?? "http://localhost:3000");
@@ -110,6 +110,8 @@ async function runIntent(intent: Intent) {
   try {
     let turn = await say(intent.text);
     const first = turn;
+    const before = check.allergy_later ? seen.splice(0) : [];
+    broken.push(...violations({ ...intent, expect: {} }, before));
     for (const message of intent.then ?? []) turn = await say(message);
     const last = turn;
     const cart = await get<CartView>("/api/cart");

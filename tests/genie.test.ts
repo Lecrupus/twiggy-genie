@@ -7,6 +7,7 @@ import { userForToken } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { CITIES } from "@/lib/domain/places";
 import { suggest } from "@/lib/domain/suggestions";
+import { TIME_LIMIT } from "@/lib/genie/llm";
 import { runTurn } from "@/lib/genie/agent";
 import type { GenieEvent } from "@/lib/genie/types";
 import { handleMcp } from "@/lib/mcp/http";
@@ -368,6 +369,17 @@ describe("with a language model", () => {
     const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [busy, { ...scripted([callOf("add_to_cart", { dish_id: "D0001" }), textOf("Added it.")]), id: "backup" }] });
     const r = await say("my grandmother would love a masala dosa");
     expect(r.done).toMatchObject({ engine: "llm", model: "backup", fell_back: false }); expect(r.preview!.items[0]!.dish_id).toBe("D0001");
+  });
+
+  it("gives up on a model that hangs", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const before = { ...TIME_LIMIT };
+    Object.assign(TIME_LIMIT, { stepMs: 150, totalMs: 300 });
+    const hangs = { model: new MockLanguageModelV4({ doStream: ({ abortSignal }) => new Promise((_, reject) => abortSignal!.addEventListener("abort", () => reject(abortSignal!.reason))) }), id: "hangs" };
+    const { say } = await chat({ diet: "veg", city: "Bengaluru" }, { engine: undefined, models: [hangs] });
+    const r = await say("my grandmother would love a masala dosa");
+    Object.assign(TIME_LIMIT, before);
+    expect(r.done).toMatchObject({ engine: "rules", fell_back: true }); expect(r.preview!.items[0]!.name).toMatch(/Masala Dosa/);
   });
 
   it("never starts over once the cart has changed", async () => {

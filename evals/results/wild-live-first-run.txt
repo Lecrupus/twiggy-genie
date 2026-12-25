@@ -1,0 +1,48 @@
+
+✗ W02 (Mumbai) My parents are visiting, they're strict vegetarians but I'm craving fish fry. Get me the fish fry and them a veg thali
+  No Fish Fry in Veg Thali (Coastal) (Large)
+  User: My parents are visiting, they're strict vegetarians but I'm craving fish fry. Get me the fish fry and them a veg thali
+  Genie: Fish fry is not available since you follow a strict vegetarian diet. I have added a veg thali to your cart instead. That's ₹471, reaching you in about 37 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-895A6121 placed with Tadka Cafe 56. ₹471, arriving in about 37 minutes. I'll post updates here.
+
+✗ W09 (Bengaluru) kadai paneer
+  ₹228 isn't cheaper than ₹184
+  User: kadai paneer
+  Genie: Kadai Paneer (Combo) from Chaat House 49, spice 4 of 5. That's ₹184, reaching you in about 51 minutes. Shall I place the order?
+  User: ouch, pricey. what else is like that but costs less?
+  Genie: Kadai Paneer is ₹228 at Dosa Junction 97, or you can try Pav Bhaji for ₹114 at Royal Darbar 61.
+  User: the first one
+  Genie: Kadai Paneer from Dosa Junction 97, spice 3 of 5. That's ₹228, reaching you in about 36 minutes. Shall I place the order?
+  User: yes
+  Genie: Done! Order ORD-36599CEE placed with Dosa Junction 97. ₹228, arriving in about 36 minutes. I'll post updates here.
+
+✗ W11 (Pune) paneer butter masala
+  No preview to confirm; Paneer Butter Masala (Combo) contains dairy
+  User: paneer butter masala
+  Genie: Paneer Butter Masala (Combo) from Coastal Kitchen 113, spice 3 of 5. That's ₹228, reaching you in about 35 minutes. Shall I place the order?
+  User: oh wait, my flatmate is eating too and she gets really ill from anything with milk
+  Genie: Removed Paneer Butter Masala because of milk. I found dairy-free options like Chole Bhature and Jeera Rice from Spice Express 89, Dosa House 41, and Masala Kitchen 17. Would you like to add one of those?
+
+✗ W18 (Chennai) I only have 180 rupees left till payday, what's the most filling thing I can get?
+  No preview to confirm
+  User: I only have 180 rupees left till payday, what's the most filling thing I can get?
+  Genie: Nothing under your 180 rupee limit fits your vegetarian diet right now. The lowest priced vegetarian dishes start at 184 rupees.
+
+ {
+  set: 'wild',
+  engine: 'gemini-3.5-flash-lite with the rules',
+  turns_by_model: 32,
+  turns_model_failed: 0,
+  models: [ 'gemini-3.5-flash-lite' ],
+  model_turn_ms: { p50: 5290, p95: 11362 },
+  date: '2026-12-25T14:01:32.682Z',
+  intents: 30,
+  passed: 26,
+  constraint_violations: 1,
+  avg_tool_calls: 6.2,
+  avg_turns: 2.3,
+  latency_ms_per_turn: { p50: 77, p95: 9033 },
+  tokens: { input: 289019, output: 2551 },
+  cost_usd_per_intent: 0.00309
+}

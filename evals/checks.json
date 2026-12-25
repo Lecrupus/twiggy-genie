@@ -226,5 +226,7 @@
   "W25": { "says": "sushi|japanese" },
   "W28": { "dish": ["Prawn Curry"], "then_says": "min" },
   "W29": { "dish": ["Quinoa Salad", "Millet Khichdi"] },
-  "W30": { "dish": ["Chicken"] }
+  "W30": { "dish": ["Chicken"] },
+  "O14": { "allergy_later": true },
+  "W11": { "allergy_later": true }
 }
